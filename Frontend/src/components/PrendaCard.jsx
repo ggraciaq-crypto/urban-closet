@@ -1,25 +1,55 @@
-function PrendaCard({ prenda }) {
+function PrendaCard({ prenda, isSelected, onSelect, onDelete }) {
+  const price = new Intl.NumberFormat('es-EC', {
+    style: 'currency',
+    currency: 'USD',
+  }).format(prenda.precio)
+
   return (
-    <div className="card">
-      <div className="card-badge">{prenda.categoria}</div>
+    <article className={`card ${isSelected ? 'card-selected' : ''}`}>
+      {prenda.imagen_url ? (
+        <img className="card-image" src={prenda.imagen_url} alt={prenda.titulo} />
+      ) : (
+        <div className="card-image placeholder-image">{prenda.categoria}</div>
+      )}
+
       <div className="card-content">
-        <h2 className="card-title">{prenda.titulo}</h2>
-        <p className="card-price">${prenda.precio.toFixed(2)}</p>
-        <p className="card-desc">{prenda.descripcion}</p>
-        
-        <div className="card-details">
-          <span className="detail-pill"> {prenda.ubicacion}</span>
-          <span className="detail-pill"> Talla {prenda.talla}</span>
+        <div className="card-meta">
+          <span className="card-badge">{prenda.categoria}</span>
+          <span className="status-pill">{prenda.estado}</span>
         </div>
-        
+
+        <h3 className="card-title">{prenda.titulo}</h3>
+        <p className="card-price">{price}</p>
+        <p className="card-desc">{prenda.descripcion}</p>
+
+        <div className="card-details">
+          <span className="detail-pill">{prenda.ubicacion}</span>
+          <span className="detail-pill">Talla {prenda.talla}</span>
+        </div>
+
         {prenda.acepta_intercambio && (
-          <div className="trade-badge">
-            Acepta Intercambio
-          </div>
+          <div className="trade-badge">Acepta intercambio</div>
         )}
+
+        <div className="card-actions">
+          <button
+            className="primary-button compact-button"
+            type="button"
+            onClick={() => onSelect(prenda)}
+          >
+            Ver detalle
+          </button>
+          <button
+            className="secondary-button compact-button"
+            type="button"
+            onClick={() => onDelete(prenda.id)}
+          >
+            Retirar
+          </button>
+        </div>
       </div>
-    </div>
-  );
+    </article>
+  )
 }
 
-export default PrendaCard;
+export default PrendaCard
