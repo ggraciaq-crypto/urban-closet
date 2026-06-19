@@ -33,3 +33,23 @@ class PrendaUpdate(BaseModel):
 
 class Prenda(PrendaBase):
     id: int
+    usuario_id: int
+    usuario_nombre: str
+
+
+class UserBase(BaseModel):
+    nombre: str = Field(..., min_length=2, max_length=80)
+    email: str = Field(..., min_length=5, max_length=120)
+
+
+class UserCreate(UserBase):
+    password: str = Field(..., min_length=6, max_length=80)
+
+
+class UserLogin(BaseModel):
+    email: str = Field(..., min_length=5, max_length=120)
+    password: str = Field(..., min_length=6, max_length=80)
+
+
+class User(UserBase):
+    id: int

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 import PrendaCard from './components/PrendaCard'
-import heroImage from './assets/hero.png'
 
 const API_URL = 'http://127.0.0.1:8000'
 
@@ -15,6 +14,12 @@ const initialForm = {
   acepta_intercambio: false,
   estado: 'Disponible',
   imagen_url: '',
+}
+
+const initialAuthForm = {
+  nombre: '',
+  email: '',
+  password: '',
 }
 
 const initialFilters = {
@@ -48,6 +53,13 @@ function App() {
   const [updating, setUpdating] = useState(false)
   const [error, setError] = useState('')
   const [form, setForm] = useState(initialForm)
+  const [authMode, setAuthMode] = useState('login')
+  const [authForm, setAuthForm] = useState(initialAuthForm)
+  const [authSubmitting, setAuthSubmitting] = useState(false)
+  const [currentUser, setCurrentUser] = useState(() => {
+    const storedUser = localStorage.getItem('floormall-user')
+    return storedUser ? JSON.parse(storedUser) : null
+  })
   const [filters, setFilters] = useState(initialFilters)
   const [selectedPrenda, setSelectedPrenda] = useState(null)
   const [detailMode, setDetailMode] = useState('view')
@@ -70,6 +82,7 @@ function App() {
         prenda.talla,
         prenda.ubicacion,
         prenda.estado,
+        prenda.usuario_nombre,
       ].join(' '),
     )
 
@@ -158,6 +171,62 @@ function App() {
     setFilters(initialFilters)
   }
 
+  const handleAuthChange = (event) => {
+    const { name, value } = event.target
+    setAuthForm((currentForm) => ({
+      ...currentForm,
+      [name]: value,
+    }))
+  }
+
+  const handleAuthSubmit = async (event) => {
+    event.preventDefault()
+    setAuthSubmitting(true)
+    setError('')
+
+    const endpoint = authMode === 'login' ? '/auth/login' : '/auth/register'
+    const payload =
+      authMode === 'login'
+        ? {
+            email: authForm.email,
+            password: authForm.password,
+          }
+        : authForm
+
+    try {
+      const response = await fetch(`${API_URL}${endpoint}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      })
+
+      if (!response.ok) {
+        throw new Error(
+          authMode === 'login'
+            ? 'No pudimos iniciar sesion'
+            : 'No pudimos crear la cuenta',
+        )
+      }
+
+      const user = await response.json()
+      localStorage.setItem('floormall-user', JSON.stringify(user))
+      setCurrentUser(user)
+      setAuthForm(initialAuthForm)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setAuthSubmitting(false)
+    }
+  }
+
+  const handleLogout = () => {
+    localStorage.removeItem('floormall-user')
+    setCurrentUser(null)
+    setDetailMode('view')
+  }
+
   const handleDetailChange = (event) => {
     const { name, value, type, checked } = event.target
     setDetailForm((currentForm) => ({
@@ -174,6 +243,12 @@ function App() {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
+
+    if (!currentUser) {
+      setError('Debes iniciar sesion para publicar una prenda')
+      return
+    }
+
     setSubmitting(true)
     setError('')
 
@@ -188,6 +263,7 @@ function App() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'X-User-Id': String(currentUser.id),
         },
         body: JSON.stringify(payload),
       })
@@ -210,6 +286,11 @@ function App() {
   }
 
   const handleDelete = async (prendaId) => {
+    if (!currentUser) {
+      setError('Debes iniciar sesion para retirar una prenda')
+      return
+    }
+
     const confirmarRetiro = window.confirm(
       'Esta publicacion se retirara del catalogo. Deseas continuar?',
     )
@@ -223,6 +304,9 @@ function App() {
     try {
       const response = await fetch(`${API_URL}/prendas/${prendaId}`, {
         method: 'DELETE',
+        headers: {
+          'X-User-Id': String(currentUser.id),
+        },
       })
 
       if (!response.ok) {
@@ -250,6 +334,11 @@ function App() {
       return
     }
 
+    if (!currentUser) {
+      setError('Debes iniciar sesion para editar una prenda')
+      return
+    }
+
     setUpdating(true)
     setError('')
 
@@ -264,6 +353,7 @@ function App() {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
+          'X-User-Id': String(currentUser.id),
         },
         body: JSON.stringify(payload),
       })
@@ -290,18 +380,100 @@ function App() {
 
   return (
     <div className="app-container">
-      <header className="hero">
-        <div className="hero-content">
-          <p className="eyebrow">Marketplace circular</p>
-          <h1>Floormall</h1>
-          <p className="hero-copy">
-            Publica, encuentra e intercambia ropa de segunda mano en Guayaquil.
-          </p>
-        </div>
-        <img className="hero-image" src={heroImage} alt="" />
+      <header className="app-header">
+        <h1>Floormall</h1>
       </header>
 
       <main className="main-content">
+        <section className="auth-panel" aria-labelledby="auth-title">
+          <div className="section-heading">
+            <p className="eyebrow">Cuenta</p>
+            <h2 id="auth-title">
+              {currentUser ? `Sesion de ${currentUser.nombre}` : 'Acceso de usuario'}
+            </h2>
+          </div>
+
+          {currentUser ? (
+            <div className="user-session">
+              <div>
+                <strong>{currentUser.nombre}</strong>
+                <span>{currentUser.email}</span>
+              </div>
+              <button className="secondary-button" type="button" onClick={handleLogout}>
+                Cerrar sesion
+              </button>
+            </div>
+          ) : (
+            <form className="auth-form" onSubmit={handleAuthSubmit}>
+              <div className="auth-tabs" role="group" aria-label="Modo de acceso">
+                <button
+                  className={authMode === 'login' ? 'tab-active' : ''}
+                  type="button"
+                  onClick={() => setAuthMode('login')}
+                >
+                  Iniciar sesion
+                </button>
+                <button
+                  className={authMode === 'register' ? 'tab-active' : ''}
+                  type="button"
+                  onClick={() => setAuthMode('register')}
+                >
+                  Crear cuenta
+                </button>
+              </div>
+
+              {authMode === 'register' && (
+                <label>
+                  Nombre
+                  <input
+                    name="nombre"
+                    value={authForm.nombre}
+                    onChange={handleAuthChange}
+                    placeholder="Tu nombre"
+                    required
+                  />
+                </label>
+              )}
+
+              <label>
+                Email
+                <input
+                  name="email"
+                  type="email"
+                  value={authForm.email}
+                  onChange={handleAuthChange}
+                  placeholder="correo@ejemplo.com"
+                  required
+                />
+              </label>
+
+              <label>
+                Contrasena
+                <input
+                  name="password"
+                  type="password"
+                  value={authForm.password}
+                  onChange={handleAuthChange}
+                  placeholder="Minimo 6 caracteres"
+                  required
+                />
+              </label>
+
+              <button
+                className="primary-button"
+                type="submit"
+                disabled={authSubmitting}
+              >
+                {authSubmitting
+                  ? 'Procesando...'
+                  : authMode === 'login'
+                    ? 'Entrar'
+                    : 'Crear cuenta'}
+              </button>
+            </form>
+          )}
+        </section>
+
         <section className="publish-panel" aria-labelledby="publish-title">
           <div className="section-heading">
             <p className="eyebrow">Nueva publicacion</p>
@@ -556,6 +728,7 @@ function App() {
                   key={prenda.id}
                   prenda={prenda}
                   isSelected={selectedPrenda?.id === prenda.id}
+                  canManage={currentUser?.id === prenda.usuario_id}
                   onSelect={handleSelectPrenda}
                   onDelete={handleDelete}
                 />
@@ -585,23 +758,27 @@ function App() {
                 </div>
 
                 <div className="detail-actions">
-                  <button
-                    className="secondary-button"
-                    type="button"
-                    onClick={() => {
-                      setDetailForm(toEditableForm(selectedPrenda))
-                      setDetailMode(detailMode === 'edit' ? 'view' : 'edit')
-                    }}
-                  >
-                    {detailMode === 'edit' ? 'Cancelar' : 'Editar'}
-                  </button>
-                  <button
-                    className="danger-button"
-                    type="button"
-                    onClick={() => handleDelete(selectedPrenda.id)}
-                  >
-                    Retirar
-                  </button>
+                  {currentUser?.id === selectedPrenda.usuario_id && (
+                    <>
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        onClick={() => {
+                          setDetailForm(toEditableForm(selectedPrenda))
+                          setDetailMode(detailMode === 'edit' ? 'view' : 'edit')
+                        }}
+                      >
+                        {detailMode === 'edit' ? 'Cancelar' : 'Editar'}
+                      </button>
+                      <button
+                        className="danger-button"
+                        type="button"
+                        onClick={() => handleDelete(selectedPrenda.id)}
+                      >
+                        Retirar
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -620,6 +797,7 @@ function App() {
                     <span>Talla: {selectedPrenda.talla}</span>
                     <span>Ubicacion: {selectedPrenda.ubicacion}</span>
                     <span>Estado: {selectedPrenda.estado}</span>
+                    <span>Publicado por: {selectedPrenda.usuario_nombre}</span>
                     <span>
                       Intercambio:{' '}
                       {selectedPrenda.acepta_intercambio ? 'Si' : 'No'}

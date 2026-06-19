@@ -1,7 +1,17 @@
 from sqlite3 import Row
+import hashlib
+import hmac
+import os
 
 from app.database import DATABASE_PATH, get_connection, init_db
-from app.models import Prenda, PrendaCreate, PrendaUpdate
+from app.models import Prenda, PrendaCreate, PrendaUpdate, User, UserCreate
+
+
+DEFAULT_USER = UserCreate(
+    nombre="Floormall",
+    email="demo@floormall.local",
+    password="floormall-demo",
+)
 
 
 SEED_PRENDAS = [
@@ -50,10 +60,110 @@ def row_to_prenda(row: Row) -> Prenda:
         acepta_intercambio=bool(row["acepta_intercambio"]),
         estado=row["estado"],
         imagen_url=row["imagen_url"],
+        usuario_id=row["usuario_id"],
+        usuario_nombre=row["usuario_nombre"],
     )
 
 
+def row_to_user(row: Row) -> User:
+    return User(
+        id=row["id"],
+        nombre=row["nombre"],
+        email=row["email"],
+    )
+
+
+def hash_password(password: str, salt: bytes | None = None) -> str:
+    password_salt = salt or os.urandom(16)
+    password_hash = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        password_salt,
+        120000,
+    )
+    return f"{password_salt.hex()}:{password_hash.hex()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    salt_hex, hash_hex = stored_hash.split(":", 1)
+    candidate_hash = hash_password(password, bytes.fromhex(salt_hex))
+    return hmac.compare_digest(candidate_hash, f"{salt_hex}:{hash_hex}")
+
+
+def obtener_usuario(usuario_id: int) -> User | None:
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT id, nombre, email FROM usuarios WHERE id = ?",
+            (usuario_id,),
+        ).fetchone()
+
+    if row is None:
+        return None
+
+    return row_to_user(row)
+
+
+def obtener_usuario_por_email(email: str) -> User | None:
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT id, nombre, email FROM usuarios WHERE lower(email) = lower(?)",
+            (email,),
+        ).fetchone()
+
+    if row is None:
+        return None
+
+    return row_to_user(row)
+
+
+def crear_usuario(usuario: UserCreate) -> User:
+    with get_connection() as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO usuarios (nombre, email, password_hash)
+            VALUES (?, lower(?), ?)
+            """,
+            (
+                usuario.nombre,
+                usuario.email,
+                hash_password(usuario.password),
+            ),
+        )
+        connection.commit()
+
+    nuevo_usuario = obtener_usuario(cursor.lastrowid)
+
+    if nuevo_usuario is None:
+        raise RuntimeError("No se pudo recuperar el usuario creado")
+
+    return nuevo_usuario
+
+
+def autenticar_usuario(email: str, password: str) -> User | None:
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT * FROM usuarios WHERE lower(email) = lower(?)",
+            (email,),
+        ).fetchone()
+
+    if row is None or not verify_password(password, row["password_hash"]):
+        return None
+
+    return row_to_user(row)
+
+
+def obtener_usuario_demo() -> User:
+    user = obtener_usuario_por_email(DEFAULT_USER.email)
+
+    if user is not None:
+        return user
+
+    return crear_usuario(DEFAULT_USER)
+
+
 def seed_db() -> None:
+    demo_user = obtener_usuario_demo()
+
     with get_connection() as connection:
         total = connection.execute("SELECT COUNT(*) FROM prendas").fetchone()[0]
 
@@ -71,9 +181,10 @@ def seed_db() -> None:
                 ubicacion,
                 acepta_intercambio,
                 estado,
-                imagen_url
+                imagen_url,
+                usuario_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 (
@@ -86,9 +197,21 @@ def seed_db() -> None:
                     int(prenda.acepta_intercambio),
                     prenda.estado,
                     prenda.imagen_url,
+                    demo_user.id,
                 )
                 for prenda in SEED_PRENDAS
             ],
+        )
+        connection.commit()
+
+
+def asignar_prendas_sin_usuario() -> None:
+    demo_user = obtener_usuario_demo()
+
+    with get_connection() as connection:
+        connection.execute(
+            "UPDATE prendas SET usuario_id = ? WHERE usuario_id IS NULL",
+            (demo_user.id,),
         )
         connection.commit()
 
@@ -100,11 +223,18 @@ def preparar_repositorio() -> None:
     if not database_exists:
         seed_db()
 
+    asignar_prendas_sin_usuario()
+
 
 def listar_prendas() -> list[Prenda]:
     with get_connection() as connection:
         rows = connection.execute(
-            "SELECT * FROM prendas ORDER BY id DESC",
+            """
+            SELECT prendas.*, usuarios.nombre AS usuario_nombre
+            FROM prendas
+            JOIN usuarios ON usuarios.id = prendas.usuario_id
+            ORDER BY prendas.id DESC
+            """,
         ).fetchall()
 
     return [row_to_prenda(row) for row in rows]
@@ -113,7 +243,12 @@ def listar_prendas() -> list[Prenda]:
 def obtener_prenda(prenda_id: int) -> Prenda | None:
     with get_connection() as connection:
         row = connection.execute(
-            "SELECT * FROM prendas WHERE id = ?",
+            """
+            SELECT prendas.*, usuarios.nombre AS usuario_nombre
+            FROM prendas
+            JOIN usuarios ON usuarios.id = prendas.usuario_id
+            WHERE prendas.id = ?
+            """,
             (prenda_id,),
         ).fetchone()
 
@@ -123,7 +258,7 @@ def obtener_prenda(prenda_id: int) -> Prenda | None:
     return row_to_prenda(row)
 
 
-def crear_prenda(prenda: PrendaCreate) -> Prenda:
+def crear_prenda(prenda: PrendaCreate, usuario_id: int) -> Prenda:
     with get_connection() as connection:
         cursor = connection.execute(
             """
@@ -136,9 +271,10 @@ def crear_prenda(prenda: PrendaCreate) -> Prenda:
                 ubicacion,
                 acepta_intercambio,
                 estado,
-                imagen_url
+                imagen_url,
+                usuario_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 prenda.titulo,
@@ -150,6 +286,7 @@ def crear_prenda(prenda: PrendaCreate) -> Prenda:
                 int(prenda.acepta_intercambio),
                 prenda.estado,
                 prenda.imagen_url,
+                usuario_id,
             ),
         )
         connection.commit()
@@ -163,10 +300,14 @@ def crear_prenda(prenda: PrendaCreate) -> Prenda:
     return nueva_prenda
 
 
-def actualizar_prenda(prenda_id: int, cambios: PrendaUpdate) -> Prenda | None:
+def actualizar_prenda(
+    prenda_id: int,
+    cambios: PrendaUpdate,
+    usuario_id: int,
+) -> Prenda | None:
     prenda_actual = obtener_prenda(prenda_id)
 
-    if prenda_actual is None:
+    if prenda_actual is None or prenda_actual.usuario_id != usuario_id:
         return None
 
     datos_actualizados = prenda_actual.dict()
@@ -206,11 +347,11 @@ def actualizar_prenda(prenda_id: int, cambios: PrendaUpdate) -> Prenda | None:
     return obtener_prenda(prenda_id)
 
 
-def eliminar_prenda(prenda_id: int) -> bool:
+def eliminar_prenda(prenda_id: int, usuario_id: int) -> bool:
     with get_connection() as connection:
         cursor = connection.execute(
-            "DELETE FROM prendas WHERE id = ?",
-            (prenda_id,),
+            "DELETE FROM prendas WHERE id = ? AND usuario_id = ?",
+            (prenda_id, usuario_id),
         )
         connection.commit()
 

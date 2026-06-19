@@ -1,4 +1,4 @@
-function PrendaCard({ prenda, isSelected, onSelect, onDelete }) {
+function PrendaCard({ prenda, isSelected, canManage, onSelect, onDelete }) {
   const price = new Intl.NumberFormat('es-EC', {
     style: 'currency',
     currency: 'USD',
@@ -25,13 +25,14 @@ function PrendaCard({ prenda, isSelected, onSelect, onDelete }) {
         <div className="card-details">
           <span className="detail-pill">{prenda.ubicacion}</span>
           <span className="detail-pill">Talla {prenda.talla}</span>
+          <span className="detail-pill">Por {prenda.usuario_nombre}</span>
         </div>
 
         {prenda.acepta_intercambio && (
           <div className="trade-badge">Acepta intercambio</div>
         )}
 
-        <div className="card-actions">
+        <div className={`card-actions ${canManage ? '' : 'single-action'}`}>
           <button
             className="primary-button compact-button"
             type="button"
@@ -39,13 +40,15 @@ function PrendaCard({ prenda, isSelected, onSelect, onDelete }) {
           >
             Ver detalle
           </button>
-          <button
-            className="secondary-button compact-button"
-            type="button"
-            onClick={() => onDelete(prenda.id)}
-          >
-            Retirar
-          </button>
+          {canManage && (
+            <button
+              className="secondary-button compact-button"
+              type="button"
+              onClick={() => onDelete(prenda.id)}
+            >
+              Retirar
+            </button>
+          )}
         </div>
       </div>
     </article>
