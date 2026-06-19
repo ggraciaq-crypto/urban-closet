@@ -17,6 +17,18 @@ const initialForm = {
   imagen_url: '',
 }
 
+const initialFilters = {
+  query: '',
+  categoria: '',
+  talla: '',
+  ubicacion: '',
+  estado: '',
+  precioMin: '',
+  precioMax: '',
+}
+
+const normalizeText = (value) => value.toString().trim().toLowerCase()
+
 const toEditableForm = (prenda) => ({
   titulo: prenda.titulo,
   descripcion: prenda.descripcion,
@@ -36,9 +48,63 @@ function App() {
   const [updating, setUpdating] = useState(false)
   const [error, setError] = useState('')
   const [form, setForm] = useState(initialForm)
+  const [filters, setFilters] = useState(initialFilters)
   const [selectedPrenda, setSelectedPrenda] = useState(null)
   const [detailMode, setDetailMode] = useState('view')
   const [detailForm, setDetailForm] = useState(initialForm)
+
+  const categorias = [...new Set(prendas.map((prenda) => prenda.categoria))].sort()
+  const tallas = [...new Set(prendas.map((prenda) => prenda.talla))].sort()
+  const ubicaciones = [...new Set(prendas.map((prenda) => prenda.ubicacion))].sort()
+  const estados = [...new Set(prendas.map((prenda) => prenda.estado))].sort()
+
+  const filteredPrendas = prendas.filter((prenda) => {
+    const query = normalizeText(filters.query)
+    const precioMin = filters.precioMin ? Number(filters.precioMin) : null
+    const precioMax = filters.precioMax ? Number(filters.precioMax) : null
+    const searchableText = normalizeText(
+      [
+        prenda.titulo,
+        prenda.descripcion,
+        prenda.categoria,
+        prenda.talla,
+        prenda.ubicacion,
+        prenda.estado,
+      ].join(' '),
+    )
+
+    if (query && !searchableText.includes(query)) {
+      return false
+    }
+
+    if (filters.categoria && prenda.categoria !== filters.categoria) {
+      return false
+    }
+
+    if (filters.talla && prenda.talla !== filters.talla) {
+      return false
+    }
+
+    if (filters.ubicacion && prenda.ubicacion !== filters.ubicacion) {
+      return false
+    }
+
+    if (filters.estado && prenda.estado !== filters.estado) {
+      return false
+    }
+
+    if (precioMin !== null && prenda.precio < precioMin) {
+      return false
+    }
+
+    if (precioMax !== null && prenda.precio > precioMax) {
+      return false
+    }
+
+    return true
+  })
+
+  const hasActiveFilters = Object.values(filters).some(Boolean)
 
   useEffect(() => {
     let activo = true
@@ -78,6 +144,18 @@ function App() {
       ...currentForm,
       [name]: type === 'checkbox' ? checked : value,
     }))
+  }
+
+  const handleFilterChange = (event) => {
+    const { name, value } = event.target
+    setFilters((currentFilters) => ({
+      ...currentFilters,
+      [name]: value,
+    }))
+  }
+
+  const clearFilters = () => {
+    setFilters(initialFilters)
   }
 
   const handleDetailChange = (event) => {
@@ -335,19 +413,145 @@ function App() {
 
         <section className="catalog-section" aria-labelledby="catalog-title">
           <div className="section-heading">
-            <p className="eyebrow">{prendas.length} prendas</p>
+            <p className="eyebrow">
+              {filteredPrendas.length} de {prendas.length} prendas
+            </p>
             <h2 id="catalog-title">Catalogo disponible</h2>
           </div>
 
           {error && <div className="alert">{error}</div>}
 
+          <div className="filters-panel" aria-label="Filtros de catalogo">
+            <label className="search-field">
+              Buscar
+              <input
+                name="query"
+                value={filters.query}
+                onChange={handleFilterChange}
+                placeholder="Titulo, descripcion, talla o ubicacion"
+              />
+            </label>
+
+            <div className="filters-grid">
+              <label>
+                Categoria
+                <select
+                  name="categoria"
+                  value={filters.categoria}
+                  onChange={handleFilterChange}
+                >
+                  <option value="">Todas</option>
+                  {categorias.map((categoria) => (
+                    <option key={categoria} value={categoria}>
+                      {categoria}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Talla
+                <select
+                  name="talla"
+                  value={filters.talla}
+                  onChange={handleFilterChange}
+                >
+                  <option value="">Todas</option>
+                  {tallas.map((talla) => (
+                    <option key={talla} value={talla}>
+                      {talla}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Ubicacion
+                <select
+                  name="ubicacion"
+                  value={filters.ubicacion}
+                  onChange={handleFilterChange}
+                >
+                  <option value="">Todas</option>
+                  {ubicaciones.map((ubicacion) => (
+                    <option key={ubicacion} value={ubicacion}>
+                      {ubicacion}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Estado
+                <select
+                  name="estado"
+                  value={filters.estado}
+                  onChange={handleFilterChange}
+                >
+                  <option value="">Todos</option>
+                  {estados.map((estado) => (
+                    <option key={estado} value={estado}>
+                      {estado}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Precio minimo
+                <input
+                  name="precioMin"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={filters.precioMin}
+                  onChange={handleFilterChange}
+                  placeholder="0.00"
+                />
+              </label>
+
+              <label>
+                Precio maximo
+                <input
+                  name="precioMax"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={filters.precioMax}
+                  onChange={handleFilterChange}
+                  placeholder="50.00"
+                />
+              </label>
+            </div>
+
+            <div className="filters-actions">
+              <span>
+                {hasActiveFilters
+                  ? 'Filtros activos'
+                  : 'Mostrando todo el catalogo'}
+              </span>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={clearFilters}
+                disabled={!hasActiveFilters}
+              >
+                Limpiar filtros
+              </button>
+            </div>
+          </div>
+
           {loading ? (
             <div className="loader">Cargando prendas...</div>
           ) : prendas.length === 0 ? (
             <div className="empty-state">Todavia no hay prendas publicadas.</div>
+          ) : filteredPrendas.length === 0 ? (
+            <div className="empty-state">
+              No encontramos prendas con esos filtros.
+            </div>
           ) : (
             <div className="grid">
-              {prendas.map((prenda) => (
+              {filteredPrendas.map((prenda) => (
                 <PrendaCard
                   key={prenda.id}
                   prenda={prenda}
