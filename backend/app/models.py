@@ -53,3 +53,27 @@ class UserLogin(BaseModel):
 
 class User(UserBase):
     id: int
+
+
+class SolicitudCreate(BaseModel):
+    prenda_id: int
+    tipo: str = Field(..., pattern="^(compra|intercambio)$")
+    mensaje: Optional[str] = Field(default=None, max_length=400)
+
+
+class SolicitudUpdate(BaseModel):
+    estado: str = Field(..., pattern="^(Pendiente|Aceptada|Rechazada)$")
+
+
+class Solicitud(BaseModel):
+    id: int
+    prenda_id: int
+    prenda_titulo: str
+    interesado_id: int
+    interesado_nombre: str
+    propietario_id: int
+    propietario_nombre: str
+    tipo: str
+    mensaje: Optional[str] = None
+    estado: str
+    creado_en: str

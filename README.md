@@ -8,7 +8,7 @@ Marketplace de ropa de segunda mano construido con FastAPI y React.
 - Registro e inicio de sesion de usuarios.
 - Validacion de datos con modelos Pydantic.
 - Persistencia local con SQLite.
-- Frontend React/Vite con catalogo, busqueda, filtros, sesion de usuario, formulario de publicacion, preview de imagen por URL, detalle, edicion y retiro de prendas propias.
+- Frontend React/Vite con catalogo, busqueda, filtros, sesion de usuario, formulario de publicacion, preview de imagen por URL, detalle, edicion, retiro de prendas propias y solicitudes de interes.
 
 ## Backend
 
@@ -33,6 +33,10 @@ Endpoints principales:
 - `POST /prendas`
 - `PATCH /prendas/{id}`
 - `DELETE /prendas/{id}`
+- `POST /solicitudes`
+- `GET /solicitudes/enviadas`
+- `GET /solicitudes/recibidas`
+- `PATCH /solicitudes/{id}`
 
 Las operaciones de crear, editar y retirar prendas requieren el header `X-User-Id`
 con el id del usuario autenticado. Es una autenticacion simple para desarrollo
@@ -52,5 +56,5 @@ La aplicacion queda disponible normalmente en `http://localhost:5173`.
 
 - Implementar subida real de imagenes.
 - Reemplazar `X-User-Id` por autenticacion con tokens.
-- Agregar favoritos y contacto entre usuarios.
+- Agregar favoritos.
 - Preparar despliegue con variables de entorno.

@@ -41,6 +41,23 @@ def init_db() -> None:
             )
             """
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS solicitudes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                prenda_id INTEGER NOT NULL,
+                interesado_id INTEGER NOT NULL,
+                propietario_id INTEGER NOT NULL,
+                tipo TEXT NOT NULL,
+                mensaje TEXT,
+                estado TEXT NOT NULL DEFAULT 'Pendiente',
+                creado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (prenda_id) REFERENCES prendas (id),
+                FOREIGN KEY (interesado_id) REFERENCES usuarios (id),
+                FOREIGN KEY (propietario_id) REFERENCES usuarios (id)
+            )
+            """
+        )
         columns = connection.execute("PRAGMA table_info(prendas)").fetchall()
         column_names = {column["name"] for column in columns}
 

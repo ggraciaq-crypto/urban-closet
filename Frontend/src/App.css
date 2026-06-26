@@ -32,6 +32,7 @@
 .publish-panel,
 .catalog-section,
 .detail-panel,
+.requests-panel,
 .filters-panel,
 .card,
 .empty-state,
@@ -44,7 +45,8 @@
 
 .auth-panel,
 .publish-panel,
-.catalog-section {
+.catalog-section,
+.requests-panel {
   display: grid;
   gap: 16px;
   padding: 18px;
@@ -73,6 +75,7 @@
 
 .auth-form,
 .publish-form,
+.interest-form,
 .filters-panel {
   display: grid;
   gap: 12px;
@@ -85,6 +88,7 @@
 
 .auth-form label,
 .publish-form label,
+.interest-form label,
 .filters-panel label {
   display: grid;
   gap: 5px;
@@ -471,6 +475,63 @@ button:disabled {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.interest-form {
+  border-top: 1px solid #d8cfd4;
+  margin-top: 6px;
+  padding-top: 14px;
+}
+
+.interest-form h3,
+.requests-column h3 {
+  margin: 0;
+  color: #050505;
+  font-size: 1rem;
+}
+
+.requests-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.requests-column {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.request-item {
+  display: grid;
+  gap: 5px;
+  border: 1px solid #d8cfd4;
+  border-radius: 3px;
+  background: #fffafd;
+  padding: 10px;
+}
+
+.request-item strong {
+  color: #050505;
+}
+
+.request-item span,
+.request-item p,
+.request-item small,
+.muted-text {
+  margin: 0;
+  color: #675c63;
+}
+
+.request-item small {
+  font-weight: 700;
+}
+
+.request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
 @media (max-width: 860px) {
   .auth-form {
     grid-template-columns: 1fr 1fr;
@@ -528,7 +589,8 @@ button:disabled {
   .filters-actions,
   .card-actions,
   .detail-grid,
-  .detail-form-grid {
+  .detail-form-grid,
+  .requests-grid {
     display: grid;
     grid-template-columns: 1fr;
   }

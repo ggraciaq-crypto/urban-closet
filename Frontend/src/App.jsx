@@ -33,6 +33,11 @@ const initialFilters = {
   precioMax: '',
 }
 
+const initialInterestForm = {
+  tipo: 'compra',
+  mensaje: '',
+}
+
 const normalizeText = (value) => value.toString().trim().toLowerCase()
 
 const toEditableForm = (prenda) => ({
@@ -65,6 +70,10 @@ function App() {
   const [selectedPrenda, setSelectedPrenda] = useState(null)
   const [detailMode, setDetailMode] = useState('view')
   const [detailForm, setDetailForm] = useState(initialForm)
+  const [interestForm, setInterestForm] = useState(initialInterestForm)
+  const [interestSubmitting, setInterestSubmitting] = useState(false)
+  const [sentRequests, setSentRequests] = useState([])
+  const [receivedRequests, setReceivedRequests] = useState([])
 
   const categorias = [...new Set(prendas.map((prenda) => prenda.categoria))].sort()
   const tallas = [...new Set(prendas.map((prenda) => prenda.talla))].sort()
@@ -152,6 +161,33 @@ function App() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!currentUser) {
+      return
+    }
+
+    const headers = {
+      'X-User-Id': String(currentUser.id),
+    }
+
+    Promise.all([
+      fetch(`${API_URL}/solicitudes/enviadas`, { headers }),
+      fetch(`${API_URL}/solicitudes/recibidas`, { headers }),
+    ])
+      .then(([sentResponse, receivedResponse]) => {
+        if (!sentResponse.ok || !receivedResponse.ok) {
+          throw new Error('No pudimos cargar tus solicitudes')
+        }
+
+        return Promise.all([sentResponse.json(), receivedResponse.json()])
+      })
+      .then(([sentData, receivedData]) => {
+        setSentRequests(sentData)
+        setReceivedRequests(receivedData)
+      })
+      .catch((err) => setError(err.message))
+  }, [currentUser])
+
   const handleChange = (event) => {
     const { name, value, type, checked } = event.target
     setForm((currentForm) => ({
@@ -225,6 +261,8 @@ function App() {
   const handleLogout = () => {
     localStorage.removeItem('floormall-user')
     setCurrentUser(null)
+    setSentRequests([])
+    setReceivedRequests([])
     setDetailMode('view')
   }
 
@@ -236,10 +274,22 @@ function App() {
     }))
   }
 
+  const handleInterestChange = (event) => {
+    const { name, value } = event.target
+    setInterestForm((currentForm) => ({
+      ...currentForm,
+      [name]: value,
+    }))
+  }
+
   const handleSelectPrenda = (prenda) => {
     setSelectedPrenda(prenda)
     setDetailForm(toEditableForm(prenda))
     setDetailMode('view')
+    setInterestForm({
+      ...initialInterestForm,
+      tipo: prenda.acepta_intercambio ? 'intercambio' : 'compra',
+    })
   }
 
   const handleSubmit = async (event) => {
@@ -376,6 +426,84 @@ function App() {
       setError(err.message)
     } finally {
       setUpdating(false)
+    }
+  }
+
+  const handleSendInterest = async (event) => {
+    event.preventDefault()
+
+    if (!currentUser) {
+      setError('Debes iniciar sesion para enviar una solicitud')
+      return
+    }
+
+    if (!selectedPrenda || currentUser.id === selectedPrenda.usuario_id) {
+      return
+    }
+
+    setInterestSubmitting(true)
+    setError('')
+
+    try {
+      const response = await fetch(`${API_URL}/solicitudes`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-User-Id': String(currentUser.id),
+        },
+        body: JSON.stringify({
+          prenda_id: selectedPrenda.id,
+          tipo: interestForm.tipo,
+          mensaje: interestForm.mensaje.trim() || null,
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error('No pudimos enviar la solicitud')
+      }
+
+      const nuevaSolicitud = await response.json()
+      setSentRequests((currentRequests) => [nuevaSolicitud, ...currentRequests])
+      setInterestForm({
+        ...initialInterestForm,
+        tipo: selectedPrenda.acepta_intercambio ? 'intercambio' : 'compra',
+      })
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setInterestSubmitting(false)
+    }
+  }
+
+  const handleRequestStatus = async (solicitudId, estado) => {
+    if (!currentUser) {
+      return
+    }
+
+    setError('')
+
+    try {
+      const response = await fetch(`${API_URL}/solicitudes/${solicitudId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-User-Id': String(currentUser.id),
+        },
+        body: JSON.stringify({ estado }),
+      })
+
+      if (!response.ok) {
+        throw new Error('No pudimos actualizar la solicitud')
+      }
+
+      const solicitudActualizada = await response.json()
+      setReceivedRequests((currentRequests) =>
+        currentRequests.map((request) =>
+          request.id === solicitudActualizada.id ? solicitudActualizada : request,
+        ),
+      )
+    } catch (err) {
+      setError(err.message)
     }
   }
 
@@ -811,6 +939,41 @@ function App() {
                       {selectedPrenda.acepta_intercambio ? 'Si' : 'No'}
                     </span>
                   </div>
+
+                  {currentUser && currentUser.id !== selectedPrenda.usuario_id && (
+                    <form className="interest-form" onSubmit={handleSendInterest}>
+                      <h3>Enviar solicitud</h3>
+                      <label>
+                        Tipo
+                        <select
+                          name="tipo"
+                          value={interestForm.tipo}
+                          onChange={handleInterestChange}
+                        >
+                          <option value="compra">Me interesa comprar</option>
+                          {selectedPrenda.acepta_intercambio && (
+                            <option value="intercambio">Proponer intercambio</option>
+                          )}
+                        </select>
+                      </label>
+                      <label>
+                        Mensaje
+                        <textarea
+                          name="mensaje"
+                          value={interestForm.mensaje}
+                          onChange={handleInterestChange}
+                          placeholder="Escribe un mensaje corto para coordinar."
+                        />
+                      </label>
+                      <button
+                        className="primary-button"
+                        type="submit"
+                        disabled={interestSubmitting}
+                      >
+                        {interestSubmitting ? 'Enviando...' : 'Enviar solicitud'}
+                      </button>
+                    </form>
+                  )}
                 </div>
               ) : (
                 <form className="publish-form" onSubmit={handleUpdate}>
@@ -935,6 +1098,70 @@ function App() {
                   </button>
                 </form>
               )}
+            </div>
+          </section>
+        )}
+
+        {currentUser && (
+          <section className="requests-panel" aria-labelledby="requests-title">
+            <div className="section-heading">
+              <p className="eyebrow">Interacciones</p>
+              <h2 id="requests-title">Solicitudes</h2>
+            </div>
+
+            <div className="requests-grid">
+              <div className="requests-column">
+                <h3>Recibidas</h3>
+                {receivedRequests.length === 0 ? (
+                  <p className="muted-text">Todavia no recibes solicitudes.</p>
+                ) : (
+                  receivedRequests.map((request) => (
+                    <article className="request-item" key={request.id}>
+                      <strong>{request.prenda_titulo}</strong>
+                      <span>
+                        {request.interesado_nombre} - {request.tipo}
+                      </span>
+                      {request.mensaje && <p>{request.mensaje}</p>}
+                      <small>{request.estado}</small>
+                      {request.estado === 'Pendiente' && (
+                        <div className="request-actions">
+                          <button
+                            type="button"
+                            onClick={() => handleRequestStatus(request.id, 'Aceptada')}
+                          >
+                            Aceptar
+                          </button>
+                          <button
+                            className="danger-button"
+                            type="button"
+                            onClick={() => handleRequestStatus(request.id, 'Rechazada')}
+                          >
+                            Rechazar
+                          </button>
+                        </div>
+                      )}
+                    </article>
+                  ))
+                )}
+              </div>
+
+              <div className="requests-column">
+                <h3>Enviadas</h3>
+                {sentRequests.length === 0 ? (
+                  <p className="muted-text">Todavia no envias solicitudes.</p>
+                ) : (
+                  sentRequests.map((request) => (
+                    <article className="request-item" key={request.id}>
+                      <strong>{request.prenda_titulo}</strong>
+                      <span>
+                        Para {request.propietario_nombre} - {request.tipo}
+                      </span>
+                      {request.mensaje && <p>{request.mensaje}</p>}
+                      <small>{request.estado}</small>
+                    </article>
+                  ))
+                )}
+              </div>
             </div>
           </section>
         )}
