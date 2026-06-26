@@ -1,3 +1,5 @@
+import PrendaImage from './PrendaImage'
+
 function PrendaCard({ prenda, isSelected, canManage, onSelect, onDelete }) {
   const price = new Intl.NumberFormat('es-EC', {
     style: 'currency',
@@ -6,11 +8,13 @@ function PrendaCard({ prenda, isSelected, canManage, onSelect, onDelete }) {
 
   return (
     <article className={`card ${isSelected ? 'card-selected' : ''}`}>
-      {prenda.imagen_url ? (
-        <img className="card-image" src={prenda.imagen_url} alt={prenda.titulo} />
-      ) : (
-        <div className="card-image placeholder-image">{prenda.categoria}</div>
-      )}
+      <PrendaImage
+        className="card-image"
+        placeholderClassName="placeholder-image"
+        src={prenda.imagen_url}
+        alt={prenda.titulo}
+        label={prenda.categoria}
+      />
 
       <div className="card-content">
         <div className="card-meta">

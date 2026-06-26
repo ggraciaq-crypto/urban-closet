@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 import PrendaCard from './components/PrendaCard'
+import PrendaImage from './components/PrendaImage'
 
 const API_URL = 'http://127.0.0.1:8000'
 
@@ -567,6 +568,14 @@ function App() {
               />
             </label>
 
+            <PrendaImage
+              className="form-image-preview"
+              placeholderClassName="preview-placeholder"
+              src={form.imagen_url}
+              alt="Vista previa de la prenda"
+              label="Vista previa de imagen"
+            />
+
             <label className="checkbox-row">
               <input
                 name="acepta_intercambio"
@@ -740,14 +749,13 @@ function App() {
         {selectedPrenda && (
           <section className="detail-panel" aria-labelledby="detail-title">
             <div className="detail-media">
-              {selectedPrenda.imagen_url ? (
-                <img
-                  src={selectedPrenda.imagen_url}
-                  alt={selectedPrenda.titulo}
-                />
-              ) : (
-                <div className="detail-placeholder">{selectedPrenda.categoria}</div>
-              )}
+              <PrendaImage
+                className="detail-image"
+                placeholderClassName="detail-placeholder"
+                src={selectedPrenda.imagen_url}
+                alt={selectedPrenda.titulo}
+                label={selectedPrenda.categoria}
+              />
             </div>
 
             <div className="detail-content">
@@ -899,6 +907,14 @@ function App() {
                       placeholder="https://..."
                     />
                   </label>
+
+                  <PrendaImage
+                    className="form-image-preview"
+                    placeholderClassName="preview-placeholder"
+                    src={detailForm.imagen_url}
+                    alt="Vista previa de la prenda"
+                    label="Vista previa de imagen"
+                  />
 
                   <label className="checkbox-row">
                     <input
