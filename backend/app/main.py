@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import auth, prendas, solicitudes
+from app.routers import auth, favoritos, prendas, solicitudes
 
 
 app = FastAPI(
@@ -24,6 +24,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(favoritos.router)
 app.include_router(prendas.router)
 app.include_router(solicitudes.router)
 

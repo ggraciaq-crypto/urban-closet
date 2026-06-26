@@ -1,6 +1,14 @@
 import PrendaImage from './PrendaImage'
 
-function PrendaCard({ prenda, isSelected, canManage, onSelect, onDelete }) {
+function PrendaCard({
+  prenda,
+  isSelected,
+  canManage,
+  isFavorite,
+  onSelect,
+  onDelete,
+  onToggleFavorite,
+}) {
   const price = new Intl.NumberFormat('es-EC', {
     style: 'currency',
     currency: 'USD',
@@ -36,7 +44,7 @@ function PrendaCard({ prenda, isSelected, canManage, onSelect, onDelete }) {
           <div className="trade-badge">Acepta intercambio</div>
         )}
 
-        <div className={`card-actions ${canManage ? '' : 'single-action'}`}>
+        <div className="card-actions">
           <button
             className="primary-button compact-button"
             type="button"
@@ -44,6 +52,15 @@ function PrendaCard({ prenda, isSelected, canManage, onSelect, onDelete }) {
           >
             Ver detalle
           </button>
+          {!canManage && (
+            <button
+              className="secondary-button compact-button"
+              type="button"
+              onClick={() => onToggleFavorite(prenda)}
+            >
+              {isFavorite ? 'Guardada' : 'Guardar'}
+            </button>
+          )}
           {canManage && (
             <button
               className="secondary-button compact-button"

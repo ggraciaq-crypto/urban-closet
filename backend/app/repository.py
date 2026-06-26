@@ -5,6 +5,7 @@ import os
 
 from app.database import DATABASE_PATH, get_connection, init_db
 from app.models import (
+    Favorito,
     Prenda,
     PrendaCreate,
     PrendaUpdate,
@@ -94,6 +95,16 @@ def row_to_solicitud(row: Row) -> Solicitud:
         mensaje=row["mensaje"],
         estado=row["estado"],
         creado_en=row["creado_en"],
+    )
+
+
+def row_to_favorito(row: Row) -> Favorito:
+    return Favorito(
+        id=row["favorito_id"],
+        usuario_id=row["favorito_usuario_id"],
+        prenda_id=row["id"],
+        creado_en=row["favorito_creado_en"],
+        prenda=row_to_prenda(row),
     )
 
 
@@ -487,6 +498,82 @@ def actualizar_estado_solicitud(
         return None
 
     return obtener_solicitud(solicitud_id)
+
+
+def listar_favoritos(usuario_id: int) -> list[Favorito]:
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                favoritos.id AS favorito_id,
+                favoritos.usuario_id AS favorito_usuario_id,
+                favoritos.creado_en AS favorito_creado_en,
+                prendas.*,
+                usuarios.nombre AS usuario_nombre
+            FROM favoritos
+            JOIN prendas ON prendas.id = favoritos.prenda_id
+            JOIN usuarios ON usuarios.id = prendas.usuario_id
+            WHERE favoritos.usuario_id = ?
+            ORDER BY favoritos.id DESC
+            """,
+            (usuario_id,),
+        ).fetchall()
+
+    return [row_to_favorito(row) for row in rows]
+
+
+def crear_favorito(usuario_id: int, prenda_id: int) -> Favorito | None:
+    prenda = obtener_prenda(prenda_id)
+
+    if prenda is None or prenda.usuario_id == usuario_id:
+        return None
+
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO favoritos (usuario_id, prenda_id)
+            VALUES (?, ?)
+            """,
+            (usuario_id, prenda_id),
+        )
+        connection.commit()
+
+    return obtener_favorito(usuario_id, prenda_id)
+
+
+def obtener_favorito(usuario_id: int, prenda_id: int) -> Favorito | None:
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            SELECT
+                favoritos.id AS favorito_id,
+                favoritos.usuario_id AS favorito_usuario_id,
+                favoritos.creado_en AS favorito_creado_en,
+                prendas.*,
+                usuarios.nombre AS usuario_nombre
+            FROM favoritos
+            JOIN prendas ON prendas.id = favoritos.prenda_id
+            JOIN usuarios ON usuarios.id = prendas.usuario_id
+            WHERE favoritos.usuario_id = ? AND favoritos.prenda_id = ?
+            """,
+            (usuario_id, prenda_id),
+        ).fetchone()
+
+    if row is None:
+        return None
+
+    return row_to_favorito(row)
+
+
+def eliminar_favorito(usuario_id: int, prenda_id: int) -> bool:
+    with get_connection() as connection:
+        cursor = connection.execute(
+            "DELETE FROM favoritos WHERE usuario_id = ? AND prenda_id = ?",
+            (usuario_id, prenda_id),
+        )
+        connection.commit()
+
+    return cursor.rowcount > 0
 
 
 preparar_repositorio()

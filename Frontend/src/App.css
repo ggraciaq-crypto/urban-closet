@@ -32,6 +32,7 @@
 .publish-panel,
 .catalog-section,
 .detail-panel,
+.favorites-panel,
 .requests-panel,
 .filters-panel,
 .card,
@@ -46,6 +47,7 @@
 .auth-panel,
 .publish-panel,
 .catalog-section,
+.favorites-panel,
 .requests-panel {
   display: grid;
   gap: 16px;
@@ -494,6 +496,28 @@ button:disabled {
   gap: 14px;
 }
 
+.favorites-list {
+  display: grid;
+  gap: 10px;
+}
+
+.favorite-item {
+  display: grid;
+  gap: 5px;
+  border: 1px solid #d8cfd4;
+  border-radius: 3px;
+  background: #fffafd;
+  padding: 10px;
+}
+
+.favorite-item strong {
+  color: #050505;
+}
+
+.favorite-item span {
+  color: #675c63;
+}
+
 .requests-column {
   display: grid;
   align-content: start;
@@ -578,6 +602,7 @@ button:disabled {
   .auth-panel,
   .publish-panel,
   .catalog-section,
+  .favorites-panel,
   .detail-content {
     padding: 12px;
   }

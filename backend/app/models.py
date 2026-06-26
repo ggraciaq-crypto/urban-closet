@@ -77,3 +77,11 @@ class Solicitud(BaseModel):
     mensaje: Optional[str] = None
     estado: str
     creado_en: str
+
+
+class Favorito(BaseModel):
+    id: int
+    usuario_id: int
+    prenda_id: int
+    creado_en: str
+    prenda: Prenda

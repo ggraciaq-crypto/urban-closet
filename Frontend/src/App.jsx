@@ -74,6 +74,7 @@ function App() {
   const [interestSubmitting, setInterestSubmitting] = useState(false)
   const [sentRequests, setSentRequests] = useState([])
   const [receivedRequests, setReceivedRequests] = useState([])
+  const [favorites, setFavorites] = useState([])
 
   const categorias = [...new Set(prendas.map((prenda) => prenda.categoria))].sort()
   const tallas = [...new Set(prendas.map((prenda) => prenda.talla))].sort()
@@ -171,17 +172,23 @@ function App() {
     }
 
     Promise.all([
+      fetch(`${API_URL}/favoritos`, { headers }),
       fetch(`${API_URL}/solicitudes/enviadas`, { headers }),
       fetch(`${API_URL}/solicitudes/recibidas`, { headers }),
     ])
-      .then(([sentResponse, receivedResponse]) => {
-        if (!sentResponse.ok || !receivedResponse.ok) {
+      .then(([favoritesResponse, sentResponse, receivedResponse]) => {
+        if (!favoritesResponse.ok || !sentResponse.ok || !receivedResponse.ok) {
           throw new Error('No pudimos cargar tus solicitudes')
         }
 
-        return Promise.all([sentResponse.json(), receivedResponse.json()])
+        return Promise.all([
+          favoritesResponse.json(),
+          sentResponse.json(),
+          receivedResponse.json(),
+        ])
       })
-      .then(([sentData, receivedData]) => {
+      .then(([favoritesData, sentData, receivedData]) => {
+        setFavorites(favoritesData)
         setSentRequests(sentData)
         setReceivedRequests(receivedData)
       })
@@ -261,6 +268,7 @@ function App() {
   const handleLogout = () => {
     localStorage.removeItem('floormall-user')
     setCurrentUser(null)
+    setFavorites([])
     setSentRequests([])
     setReceivedRequests([])
     setDetailMode('view')
@@ -502,6 +510,47 @@ function App() {
           request.id === solicitudActualizada.id ? solicitudActualizada : request,
         ),
       )
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  const isFavorite = (prendaId) =>
+    favorites.some((favorite) => favorite.prenda_id === prendaId)
+
+  const handleToggleFavorite = async (prenda) => {
+    if (!currentUser) {
+      setError('Debes iniciar sesion para guardar favoritos')
+      return
+    }
+
+    if (currentUser.id === prenda.usuario_id) {
+      return
+    }
+
+    setError('')
+    const alreadyFavorite = isFavorite(prenda.id)
+
+    try {
+      const response = await fetch(`${API_URL}/favoritos/${prenda.id}`, {
+        method: alreadyFavorite ? 'DELETE' : 'POST',
+        headers: {
+          'X-User-Id': String(currentUser.id),
+        },
+      })
+
+      if (!response.ok && response.status !== 204) {
+        throw new Error('No pudimos actualizar favoritos')
+      }
+
+      if (alreadyFavorite) {
+        setFavorites((currentFavorites) =>
+          currentFavorites.filter((favorite) => favorite.prenda_id !== prenda.id),
+        )
+      } else {
+        const nuevoFavorito = await response.json()
+        setFavorites((currentFavorites) => [nuevoFavorito, ...currentFavorites])
+      }
     } catch (err) {
       setError(err.message)
     }
@@ -866,8 +915,10 @@ function App() {
                   prenda={prenda}
                   isSelected={selectedPrenda?.id === prenda.id}
                   canManage={currentUser?.id === prenda.usuario_id}
+                  isFavorite={isFavorite(prenda.id)}
                   onSelect={handleSelectPrenda}
                   onDelete={handleDelete}
+                  onToggleFavorite={handleToggleFavorite}
                 />
               ))}
             </div>
@@ -973,6 +1024,18 @@ function App() {
                         {interestSubmitting ? 'Enviando...' : 'Enviar solicitud'}
                       </button>
                     </form>
+                  )}
+
+                  {currentUser && currentUser.id !== selectedPrenda.usuario_id && (
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      onClick={() => handleToggleFavorite(selectedPrenda)}
+                    >
+                      {isFavorite(selectedPrenda.id)
+                        ? 'Quitar de favoritos'
+                        : 'Guardar en favoritos'}
+                    </button>
                   )}
                 </div>
               ) : (
@@ -1099,6 +1162,49 @@ function App() {
                 </form>
               )}
             </div>
+          </section>
+        )}
+
+        {currentUser && (
+          <section className="favorites-panel" aria-labelledby="favorites-title">
+            <div className="section-heading">
+              <p className="eyebrow">{favorites.length} prendas guardadas</p>
+              <h2 id="favorites-title">Favoritos</h2>
+            </div>
+
+            {favorites.length === 0 ? (
+              <p className="muted-text">Todavia no guardas prendas favoritas.</p>
+            ) : (
+              <div className="favorites-list">
+                {favorites.map((favorite) => (
+                  <article className="favorite-item" key={favorite.id}>
+                    <strong>{favorite.prenda.titulo}</strong>
+                    <span>
+                      {new Intl.NumberFormat('es-EC', {
+                        style: 'currency',
+                        currency: 'USD',
+                      }).format(favorite.prenda.precio)}
+                      {' '}por {favorite.prenda.usuario_nombre}
+                    </span>
+                    <div className="request-actions">
+                      <button
+                        type="button"
+                        onClick={() => handleSelectPrenda(favorite.prenda)}
+                      >
+                        Ver detalle
+                      </button>
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        onClick={() => handleToggleFavorite(favorite.prenda)}
+                      >
+                        Quitar
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </section>
         )}
 
