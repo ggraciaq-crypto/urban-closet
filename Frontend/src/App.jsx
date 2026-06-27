@@ -8,38 +8,21 @@ import PrendaDetailScreen from './screens/PrendaDetailScreen'
 import PublishScreen from './screens/PublishScreen'
 import RequestsScreen from './screens/RequestsScreen'
 import useAuth from './hooks/useAuth'
-import {
-  initialFilters,
-  initialForm,
-  initialInterestForm,
-} from './constants/forms'
+import usePrendas from './hooks/usePrendas'
+import { initialInterestForm } from './constants/forms'
 import { getInitialPath, isKnownPath, normalizePath } from './constants/routes'
 import {
   addFavorito,
-  createPrenda,
   createSolicitud,
-  deletePrenda,
   getFavoritos,
-  getPrendas,
   getSolicitudesEnviadas,
   getSolicitudesRecibidas,
   removeFavorito,
-  updatePrenda,
   updateSolicitud,
 } from './services/api'
-import { toEditableForm } from './utils/prendas'
-import { normalizeText } from './utils/text'
 
 function App() {
-  const [prendas, setPrendas] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [submitting, setSubmitting] = useState(false)
-  const [updating, setUpdating] = useState(false)
   const [error, setError] = useState('')
-  const [form, setForm] = useState(initialForm)
-  const [filters, setFilters] = useState(initialFilters)
-  const [detailMode, setDetailMode] = useState('view')
-  const [detailForm, setDetailForm] = useState(initialForm)
   const [interestForm, setInterestForm] = useState(initialInterestForm)
   const [interestSubmitting, setInterestSubmitting] = useState(false)
   const [sentRequests, setSentRequests] = useState([])
@@ -75,72 +58,43 @@ function App() {
       setFavorites([])
       setSentRequests([])
       setReceivedRequests([])
-      setDetailMode('view')
+      resetDetail()
       navigate('/cuenta')
     },
   })
 
-  const categorias = [...new Set(prendas.map((prenda) => prenda.categoria))].sort()
-  const tallas = [...new Set(prendas.map((prenda) => prenda.talla))].sort()
-  const ubicaciones = [...new Set(prendas.map((prenda) => prenda.ubicacion))].sort()
-  const estados = [...new Set(prendas.map((prenda) => prenda.estado))].sort()
-
-  const selectedPrendaId = currentPath.startsWith('/prenda/')
-    ? Number(currentPath.replace('/prenda/', ''))
-    : null
-  const selectedPrenda =
-    selectedPrendaId && Number.isFinite(selectedPrendaId)
-      ? prendas.find((prenda) => prenda.id === selectedPrendaId) || null
-      : null
-
-  const filteredPrendas = prendas.filter((prenda) => {
-    const query = normalizeText(filters.query)
-    const precioMin = filters.precioMin ? Number(filters.precioMin) : null
-    const precioMax = filters.precioMax ? Number(filters.precioMax) : null
-    const searchableText = normalizeText(
-      [
-        prenda.titulo,
-        prenda.descripcion,
-        prenda.categoria,
-        prenda.talla,
-        prenda.ubicacion,
-        prenda.estado,
-        prenda.usuario_nombre,
-      ].join(' '),
-    )
-
-    if (query && !searchableText.includes(query)) {
-      return false
-    }
-
-    if (filters.categoria && prenda.categoria !== filters.categoria) {
-      return false
-    }
-
-    if (filters.talla && prenda.talla !== filters.talla) {
-      return false
-    }
-
-    if (filters.ubicacion && prenda.ubicacion !== filters.ubicacion) {
-      return false
-    }
-
-    if (filters.estado && prenda.estado !== filters.estado) {
-      return false
-    }
-
-    if (precioMin !== null && prenda.precio < precioMin) {
-      return false
-    }
-
-    if (precioMax !== null && prenda.precio > precioMax) {
-      return false
-    }
-
-    return true
+  const {
+    clearFilters,
+    detailForm,
+    detailMode,
+    filterOptions,
+    filteredPrendas,
+    filters,
+    form,
+    handleChange,
+    handleDelete,
+    handleDetailChange,
+    handleFilterChange,
+    handleSelectPrenda,
+    handleSubmit,
+    handleUpdate,
+    hasActiveFilters,
+    loading,
+    prepareDetailEdit,
+    prendas,
+    resetDetail,
+    selectedPrenda,
+    selectedPrendaId,
+    setDetailMode,
+    submitting,
+    updating,
+  } = usePrendas({
+    accessToken,
+    currentPath,
+    currentUser,
+    navigate,
+    onError: setError,
   })
-
-  const hasActiveFilters = Object.values(filters).some(Boolean)
 
   useEffect(() => {
     const handlePopState = () => {
@@ -156,31 +110,6 @@ function App() {
 
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
-  }, [])
-
-  useEffect(() => {
-    let activo = true
-
-    getPrendas()
-      .then((data) => {
-        if (activo) {
-          setPrendas(data)
-        }
-      })
-      .catch((err) => {
-        if (activo) {
-          setError(err.message)
-        }
-      })
-      .finally(() => {
-        if (activo) {
-          setLoading(false)
-        }
-      })
-
-    return () => {
-      activo = false
-    }
   }, [])
 
   useEffect(() => {
@@ -201,34 +130,6 @@ function App() {
       .catch((err) => setError(err.message))
   }, [currentUser, accessToken])
 
-  const handleChange = (event) => {
-    const { name, value, type, checked } = event.target
-    setForm((currentForm) => ({
-      ...currentForm,
-      [name]: type === 'checkbox' ? checked : value,
-    }))
-  }
-
-  const handleFilterChange = (event) => {
-    const { name, value } = event.target
-    setFilters((currentFilters) => ({
-      ...currentFilters,
-      [name]: value,
-    }))
-  }
-
-  const clearFilters = () => {
-    setFilters(initialFilters)
-  }
-
-  const handleDetailChange = (event) => {
-    const { name, value, type, checked } = event.target
-    setDetailForm((currentForm) => ({
-      ...currentForm,
-      [name]: type === 'checkbox' ? checked : value,
-    }))
-  }
-
   const handleInterestChange = (event) => {
     const { name, value } = event.target
     setInterestForm((currentForm) => ({
@@ -237,121 +138,12 @@ function App() {
     }))
   }
 
-  const handleSelectPrenda = (prenda) => {
-    setDetailForm(toEditableForm(prenda))
-    setDetailMode('view')
+  const handleSelectPrendaWithInterest = (prenda) => {
+    handleSelectPrenda(prenda)
     setInterestForm({
       ...initialInterestForm,
       tipo: prenda.acepta_intercambio ? 'intercambio' : 'compra',
     })
-    navigate(`/prenda/${prenda.id}`)
-  }
-
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-
-    if (!currentUser) {
-      setError('Debes iniciar sesion para publicar una prenda')
-      navigate('/cuenta')
-      return
-    }
-
-    setSubmitting(true)
-    setError('')
-
-    const payload = {
-      ...form,
-      precio: Number(form.precio),
-      imagen_url: form.imagen_url.trim() || null,
-    }
-
-    try {
-      const nuevaPrenda = await createPrenda(payload, accessToken)
-      setPrendas((currentPrendas) => [nuevaPrenda, ...currentPrendas])
-      setDetailForm(toEditableForm(nuevaPrenda))
-      setDetailMode('view')
-      setForm(initialForm)
-      navigate(`/prenda/${nuevaPrenda.id}`)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const handleDelete = async (prendaId) => {
-    if (!currentUser) {
-      setError('Debes iniciar sesion para retirar una prenda')
-      navigate('/cuenta')
-      return
-    }
-
-    const confirmarRetiro = window.confirm(
-      'Esta publicacion se retirara del catalogo. Deseas continuar?',
-    )
-
-    if (!confirmarRetiro) {
-      return
-    }
-
-    setError('')
-
-    try {
-      await deletePrenda(prendaId, accessToken)
-      setPrendas((currentPrendas) =>
-        currentPrendas.filter((prenda) => prenda.id !== prendaId),
-      )
-
-      if (selectedPrendaId === prendaId) {
-        setDetailMode('view')
-        setDetailForm(initialForm)
-        navigate('/catalogo')
-      }
-    } catch (err) {
-      setError(err.message)
-    }
-  }
-
-  const handleUpdate = async (event) => {
-    event.preventDefault()
-
-    if (!selectedPrenda) {
-      return
-    }
-
-    if (!currentUser) {
-      setError('Debes iniciar sesion para editar una prenda')
-      navigate('/cuenta')
-      return
-    }
-
-    setUpdating(true)
-    setError('')
-
-    const payload = {
-      ...detailForm,
-      precio: Number(detailForm.precio),
-      imagen_url: detailForm.imagen_url.trim() || null,
-    }
-
-    try {
-      const prendaActualizada = await updatePrenda(
-        selectedPrenda.id,
-        payload,
-        accessToken,
-      )
-      setPrendas((currentPrendas) =>
-        currentPrendas.map((prenda) =>
-          prenda.id === prendaActualizada.id ? prendaActualizada : prenda,
-        ),
-      )
-      setDetailForm(toEditableForm(prendaActualizada))
-      setDetailMode('view')
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setUpdating(false)
-    }
   }
 
   const handleSendInterest = async (event) => {
@@ -485,7 +277,7 @@ function App() {
         <FavoritesScreen
           favorites={favorites}
           onNavigate={navigate}
-          onSelectPrenda={handleSelectPrenda}
+          onSelectPrenda={handleSelectPrendaWithInterest}
           onToggleFavorite={handleToggleFavorite}
         />,
       )
@@ -530,7 +322,7 @@ function App() {
           onNavigate={navigate}
           onDetailChange={handleDetailChange}
           onDetailModeChange={setDetailMode}
-          onPrepareEdit={() => setDetailForm(toEditableForm(selectedPrenda))}
+          onPrepareEdit={prepareDetailEdit}
           onUpdate={handleUpdate}
           onDelete={handleDelete}
           onInterestChange={handleInterestChange}
@@ -546,14 +338,14 @@ function App() {
         filteredPrendas={filteredPrendas}
         loading={loading}
         filters={filters}
-        filterOptions={{ categorias, tallas, ubicaciones, estados }}
+        filterOptions={filterOptions}
         hasActiveFilters={hasActiveFilters}
         selectedPrendaId={selectedPrendaId}
         currentUser={currentUser}
         isFavorite={isFavorite}
         onFilterChange={handleFilterChange}
         onClearFilters={clearFilters}
-        onSelectPrenda={handleSelectPrenda}
+        onSelectPrenda={handleSelectPrendaWithInterest}
         onDelete={handleDelete}
         onToggleFavorite={handleToggleFavorite}
       />
