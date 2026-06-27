@@ -3,7 +3,7 @@ from sqlite3 import IntegrityError
 from fastapi import APIRouter, HTTPException, status
 
 from app.models import AuthSession, User, UserCreate, UserLogin
-from app.repository import autenticar_usuario, crear_usuario
+from app.repositories.users import autenticar_usuario, crear_usuario
 from app.security import create_access_token
 
 router = APIRouter(prefix="/auth", tags=["auth"])

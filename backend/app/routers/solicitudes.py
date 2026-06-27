@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.models import Solicitud, SolicitudCreate, SolicitudUpdate, User
-from app.repository import (
+from app.repositories.solicitudes import (
     actualizar_estado_solicitud,
     crear_solicitud,
     listar_solicitudes_enviadas,

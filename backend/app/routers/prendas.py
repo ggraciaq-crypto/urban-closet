@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.models import Prenda, PrendaCreate, PrendaUpdate, User
-from app.repository import (
+from app.repositories.prendas import (
     actualizar_prenda,
     crear_prenda,
     eliminar_prenda,
