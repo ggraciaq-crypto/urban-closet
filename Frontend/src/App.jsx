@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react'
 import './App.css'
-import PrendaCard from './components/PrendaCard'
-import PrendaImage from './components/PrendaImage'
+import AppNav from './components/AppNav'
+import AccountScreen from './screens/AccountScreen'
+import CatalogScreen from './screens/CatalogScreen'
+import FavoritesScreen from './screens/FavoritesScreen'
+import PrendaDetailScreen from './screens/PrendaDetailScreen'
+import PublishScreen from './screens/PublishScreen'
+import RequestsScreen from './screens/RequestsScreen'
 
 const API_URL = 'http://127.0.0.1:8000'
+const appRoutes = ['/catalogo', '/publicar', '/favoritos', '/solicitudes', '/cuenta']
 
 const initialForm = {
   titulo: '',
@@ -52,6 +58,22 @@ const toEditableForm = (prenda) => ({
   imagen_url: prenda.imagen_url || '',
 })
 
+const normalizePath = (path) => {
+  if (!path || path === '/') {
+    return '/catalogo'
+  }
+
+  return path
+}
+
+const isKnownPath = (path) =>
+  appRoutes.includes(path) || path.startsWith('/prenda/')
+
+const getInitialPath = () => {
+  const path = normalizePath(window.location.pathname)
+  return isKnownPath(path) ? path : '/catalogo'
+}
+
 function App() {
   const [prendas, setPrendas] = useState([])
   const [loading, setLoading] = useState(true)
@@ -67,7 +89,6 @@ function App() {
     return storedSession ? JSON.parse(storedSession) : null
   })
   const [filters, setFilters] = useState(initialFilters)
-  const [selectedPrenda, setSelectedPrenda] = useState(null)
   const [detailMode, setDetailMode] = useState('view')
   const [detailForm, setDetailForm] = useState(initialForm)
   const [interestForm, setInterestForm] = useState(initialInterestForm)
@@ -75,6 +96,8 @@ function App() {
   const [sentRequests, setSentRequests] = useState([])
   const [receivedRequests, setReceivedRequests] = useState([])
   const [favorites, setFavorites] = useState([])
+  const [currentPath, setCurrentPath] = useState(getInitialPath)
+
   const currentUser = session?.user || null
   const accessToken = session?.token || null
   const authHeaders = accessToken
@@ -87,6 +110,14 @@ function App() {
   const tallas = [...new Set(prendas.map((prenda) => prenda.talla))].sort()
   const ubicaciones = [...new Set(prendas.map((prenda) => prenda.ubicacion))].sort()
   const estados = [...new Set(prendas.map((prenda) => prenda.estado))].sort()
+
+  const selectedPrendaId = currentPath.startsWith('/prenda/')
+    ? Number(currentPath.replace('/prenda/', ''))
+    : null
+  const selectedPrenda =
+    selectedPrendaId && Number.isFinite(selectedPrendaId)
+      ? prendas.find((prenda) => prenda.id === selectedPrendaId) || null
+      : null
 
   const filteredPrendas = prendas.filter((prenda) => {
     const query = normalizeText(filters.query)
@@ -137,6 +168,33 @@ function App() {
 
   const hasActiveFilters = Object.values(filters).some(Boolean)
 
+  const navigate = (path) => {
+    const nextPath = normalizePath(path)
+
+    if (!isKnownPath(nextPath)) {
+      return
+    }
+
+    window.history.pushState({}, '', nextPath)
+    setCurrentPath(nextPath)
+  }
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const nextPath = normalizePath(window.location.pathname)
+      setCurrentPath(isKnownPath(nextPath) ? nextPath : '/catalogo')
+    }
+
+    if (window.location.pathname === '/') {
+      window.history.replaceState({}, '', '/catalogo')
+    } else if (!isKnownPath(window.location.pathname)) {
+      window.history.replaceState({}, '', '/catalogo')
+    }
+
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
   useEffect(() => {
     let activo = true
 
@@ -170,7 +228,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!currentUser) {
+    if (!currentUser || !accessToken) {
       return
     }
 
@@ -266,6 +324,7 @@ function App() {
       localStorage.setItem('floormall-session', JSON.stringify(authSession))
       setSession(authSession)
       setAuthForm(initialAuthForm)
+      navigate('/catalogo')
     } catch (err) {
       setError(err.message)
     } finally {
@@ -281,6 +340,7 @@ function App() {
     setSentRequests([])
     setReceivedRequests([])
     setDetailMode('view')
+    navigate('/cuenta')
   }
 
   const handleDetailChange = (event) => {
@@ -300,13 +360,13 @@ function App() {
   }
 
   const handleSelectPrenda = (prenda) => {
-    setSelectedPrenda(prenda)
     setDetailForm(toEditableForm(prenda))
     setDetailMode('view')
     setInterestForm({
       ...initialInterestForm,
       tipo: prenda.acepta_intercambio ? 'intercambio' : 'compra',
     })
+    navigate(`/prenda/${prenda.id}`)
   }
 
   const handleSubmit = async (event) => {
@@ -314,6 +374,7 @@ function App() {
 
     if (!currentUser) {
       setError('Debes iniciar sesion para publicar una prenda')
+      navigate('/cuenta')
       return
     }
 
@@ -342,10 +403,10 @@ function App() {
 
       const nuevaPrenda = await response.json()
       setPrendas((currentPrendas) => [nuevaPrenda, ...currentPrendas])
-      setSelectedPrenda(nuevaPrenda)
       setDetailForm(toEditableForm(nuevaPrenda))
       setDetailMode('view')
       setForm(initialForm)
+      navigate(`/prenda/${nuevaPrenda.id}`)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -356,6 +417,7 @@ function App() {
   const handleDelete = async (prendaId) => {
     if (!currentUser) {
       setError('Debes iniciar sesion para retirar una prenda')
+      navigate('/cuenta')
       return
     }
 
@@ -383,10 +445,10 @@ function App() {
         currentPrendas.filter((prenda) => prenda.id !== prendaId),
       )
 
-      if (selectedPrenda?.id === prendaId) {
-        setSelectedPrenda(null)
+      if (selectedPrendaId === prendaId) {
         setDetailMode('view')
         setDetailForm(initialForm)
+        navigate('/catalogo')
       }
     } catch (err) {
       setError(err.message)
@@ -402,6 +464,7 @@ function App() {
 
     if (!currentUser) {
       setError('Debes iniciar sesion para editar una prenda')
+      navigate('/cuenta')
       return
     }
 
@@ -434,7 +497,6 @@ function App() {
           prenda.id === prendaActualizada.id ? prendaActualizada : prenda,
         ),
       )
-      setSelectedPrenda(prendaActualizada)
       setDetailForm(toEditableForm(prendaActualizada))
       setDetailMode('view')
     } catch (err) {
@@ -449,6 +511,7 @@ function App() {
 
     if (!currentUser) {
       setError('Debes iniciar sesion para enviar una solicitud')
+      navigate('/cuenta')
       return
     }
 
@@ -492,6 +555,7 @@ function App() {
 
   const handleRequestStatus = async (solicitudId, estado) => {
     if (!currentUser) {
+      navigate('/cuenta')
       return
     }
 
@@ -528,6 +592,7 @@ function App() {
   const handleToggleFavorite = async (prenda) => {
     if (!currentUser) {
       setError('Debes iniciar sesion para guardar favoritos')
+      navigate('/cuenta')
       return
     }
 
@@ -561,721 +626,126 @@ function App() {
     }
   }
 
+  const renderPrivateScreen = (screen) => {
+    if (currentUser) {
+      return screen
+    }
+
+    return (
+      <section className="screen-message">
+        <div className="section-heading">
+          <p className="eyebrow">Cuenta requerida</p>
+          <h2>Inicia sesion para continuar</h2>
+        </div>
+        <p className="muted-text">Esta seccion guarda informacion propia de tu cuenta.</p>
+        <button className="primary-button" type="button" onClick={() => navigate('/cuenta')}>
+          Ir a cuenta
+        </button>
+      </section>
+    )
+  }
+
+  const renderScreen = () => {
+    if (currentPath === '/publicar') {
+      return (
+        <PublishScreen
+          currentUser={currentUser}
+          form={form}
+          submitting={submitting}
+          onChange={handleChange}
+          onSubmit={handleSubmit}
+          onNavigate={navigate}
+        />
+      )
+    }
+
+    if (currentPath === '/favoritos') {
+      return renderPrivateScreen(
+        <FavoritesScreen
+          favorites={favorites}
+          onNavigate={navigate}
+          onSelectPrenda={handleSelectPrenda}
+          onToggleFavorite={handleToggleFavorite}
+        />,
+      )
+    }
+
+    if (currentPath === '/solicitudes') {
+      return renderPrivateScreen(
+        <RequestsScreen
+          sentRequests={sentRequests}
+          receivedRequests={receivedRequests}
+          onRequestStatus={handleRequestStatus}
+        />,
+      )
+    }
+
+    if (currentPath === '/cuenta') {
+      return (
+        <AccountScreen
+          authMode={authMode}
+          authForm={authForm}
+          authSubmitting={authSubmitting}
+          currentUser={currentUser}
+          onAuthModeChange={setAuthMode}
+          onAuthChange={handleAuthChange}
+          onAuthSubmit={handleAuthSubmit}
+          onLogout={handleLogout}
+        />
+      )
+    }
+
+    if (currentPath.startsWith('/prenda/')) {
+      return (
+        <PrendaDetailScreen
+          selectedPrenda={selectedPrenda}
+          currentUser={currentUser}
+          detailMode={detailMode}
+          detailForm={detailForm}
+          updating={updating}
+          interestForm={interestForm}
+          interestSubmitting={interestSubmitting}
+          isFavorite={isFavorite}
+          onNavigate={navigate}
+          onDetailChange={handleDetailChange}
+          onDetailModeChange={setDetailMode}
+          onPrepareEdit={() => setDetailForm(toEditableForm(selectedPrenda))}
+          onUpdate={handleUpdate}
+          onDelete={handleDelete}
+          onInterestChange={handleInterestChange}
+          onSendInterest={handleSendInterest}
+          onToggleFavorite={handleToggleFavorite}
+        />
+      )
+    }
+
+    return (
+      <CatalogScreen
+        prendas={prendas}
+        filteredPrendas={filteredPrendas}
+        loading={loading}
+        filters={filters}
+        filterOptions={{ categorias, tallas, ubicaciones, estados }}
+        hasActiveFilters={hasActiveFilters}
+        selectedPrendaId={selectedPrendaId}
+        currentUser={currentUser}
+        isFavorite={isFavorite}
+        onFilterChange={handleFilterChange}
+        onClearFilters={clearFilters}
+        onSelectPrenda={handleSelectPrenda}
+        onDelete={handleDelete}
+        onToggleFavorite={handleToggleFavorite}
+      />
+    )
+  }
+
   return (
     <div className="app-container">
-      <header className="app-header">
-        <h1>Floormall</h1>
-      </header>
+      <AppNav currentPath={currentPath} currentUser={currentUser} onNavigate={navigate} />
 
       <main className="main-content">
-        <section className="auth-panel" aria-labelledby="auth-title">
-          <div className="section-heading">
-            <p className="eyebrow">Cuenta</p>
-            <h2 id="auth-title">
-              {currentUser ? `Sesion de ${currentUser.nombre}` : 'Acceso de usuario'}
-            </h2>
-          </div>
-
-          {currentUser ? (
-            <div className="user-session">
-              <div>
-                <strong>{currentUser.nombre}</strong>
-                <span>{currentUser.email}</span>
-              </div>
-              <button className="secondary-button" type="button" onClick={handleLogout}>
-                Cerrar sesion
-              </button>
-            </div>
-          ) : (
-            <form className="auth-form" onSubmit={handleAuthSubmit}>
-              <div className="auth-tabs" role="group" aria-label="Modo de acceso">
-                <button
-                  className={authMode === 'login' ? 'tab-active' : ''}
-                  type="button"
-                  onClick={() => setAuthMode('login')}
-                >
-                  Iniciar sesion
-                </button>
-                <button
-                  className={authMode === 'register' ? 'tab-active' : ''}
-                  type="button"
-                  onClick={() => setAuthMode('register')}
-                >
-                  Crear cuenta
-                </button>
-              </div>
-
-              {authMode === 'register' && (
-                <label>
-                  Nombre
-                  <input
-                    name="nombre"
-                    value={authForm.nombre}
-                    onChange={handleAuthChange}
-                    placeholder="Tu nombre"
-                    required
-                  />
-                </label>
-              )}
-
-              <label>
-                Email
-                <input
-                  name="email"
-                  type="email"
-                  value={authForm.email}
-                  onChange={handleAuthChange}
-                  placeholder="correo@ejemplo.com"
-                  required
-                />
-              </label>
-
-              <label>
-                Contrasena
-                <input
-                  name="password"
-                  type="password"
-                  value={authForm.password}
-                  onChange={handleAuthChange}
-                  placeholder="Minimo 6 caracteres"
-                  required
-                />
-              </label>
-
-              <button
-                className="primary-button"
-                type="submit"
-                disabled={authSubmitting}
-              >
-                {authSubmitting
-                  ? 'Procesando...'
-                  : authMode === 'login'
-                    ? 'Entrar'
-                    : 'Crear cuenta'}
-              </button>
-            </form>
-          )}
-        </section>
-
-        <section className="publish-panel" aria-labelledby="publish-title">
-          <div className="section-heading">
-            <p className="eyebrow">Nueva publicacion</p>
-            <h2 id="publish-title">Subir una prenda</h2>
-          </div>
-
-          <form className="publish-form" onSubmit={handleSubmit}>
-            <label>
-              Titulo
-              <input
-                name="titulo"
-                value={form.titulo}
-                onChange={handleChange}
-                placeholder="Ej. Chompa oversized"
-                required
-              />
-            </label>
-
-            <label>
-              Descripcion
-              <textarea
-                name="descripcion"
-                value={form.descripcion}
-                onChange={handleChange}
-                placeholder="Cuenta el estado, material o detalle importante."
-                required
-              />
-            </label>
-
-            <div className="form-grid">
-              <label>
-                Precio
-                <input
-                  name="precio"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value={form.precio}
-                  onChange={handleChange}
-                  placeholder="18.00"
-                  required
-                />
-              </label>
-
-              <label>
-                Talla
-                <input
-                  name="talla"
-                  value={form.talla}
-                  onChange={handleChange}
-                  placeholder="M"
-                  required
-                />
-              </label>
-
-              <label>
-                Categoria
-                <select
-                  name="categoria"
-                  value={form.categoria}
-                  onChange={handleChange}
-                >
-                  <option>Camisetas</option>
-                  <option>Chaquetas</option>
-                  <option>Pantalones</option>
-                  <option>Vestidos</option>
-                  <option>Zapatos</option>
-                  <option>Accesorios</option>
-                </select>
-              </label>
-
-              <label>
-                Ubicacion
-                <input
-                  name="ubicacion"
-                  value={form.ubicacion}
-                  onChange={handleChange}
-                  placeholder="Urdesa"
-                  required
-                />
-              </label>
-            </div>
-
-            <label>
-              URL de imagen
-              <input
-                name="imagen_url"
-                value={form.imagen_url}
-                onChange={handleChange}
-                placeholder="https://..."
-              />
-            </label>
-
-            <PrendaImage
-              className="form-image-preview"
-              placeholderClassName="preview-placeholder"
-              src={form.imagen_url}
-              alt="Vista previa de la prenda"
-              label="Vista previa de imagen"
-            />
-
-            <label className="checkbox-row">
-              <input
-                name="acepta_intercambio"
-                type="checkbox"
-                checked={form.acepta_intercambio}
-                onChange={handleChange}
-              />
-              Acepta intercambio
-            </label>
-
-            <button className="primary-button" type="submit" disabled={submitting}>
-              {submitting ? 'Publicando...' : 'Publicar prenda'}
-            </button>
-          </form>
-        </section>
-
-        <section className="catalog-section" aria-labelledby="catalog-title">
-          <div className="section-heading">
-            <p className="eyebrow">
-              {filteredPrendas.length} de {prendas.length} prendas
-            </p>
-            <h2 id="catalog-title">Catalogo disponible</h2>
-          </div>
-
-          {error && <div className="alert">{error}</div>}
-
-          <div className="filters-panel" aria-label="Filtros de catalogo">
-            <label className="search-field">
-              Buscar
-              <input
-                name="query"
-                value={filters.query}
-                onChange={handleFilterChange}
-                placeholder="Titulo, descripcion, talla o ubicacion"
-              />
-            </label>
-
-            <div className="filters-grid">
-              <label>
-                Categoria
-                <select
-                  name="categoria"
-                  value={filters.categoria}
-                  onChange={handleFilterChange}
-                >
-                  <option value="">Todas</option>
-                  {categorias.map((categoria) => (
-                    <option key={categoria} value={categoria}>
-                      {categoria}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Talla
-                <select
-                  name="talla"
-                  value={filters.talla}
-                  onChange={handleFilterChange}
-                >
-                  <option value="">Todas</option>
-                  {tallas.map((talla) => (
-                    <option key={talla} value={talla}>
-                      {talla}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Ubicacion
-                <select
-                  name="ubicacion"
-                  value={filters.ubicacion}
-                  onChange={handleFilterChange}
-                >
-                  <option value="">Todas</option>
-                  {ubicaciones.map((ubicacion) => (
-                    <option key={ubicacion} value={ubicacion}>
-                      {ubicacion}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Estado
-                <select
-                  name="estado"
-                  value={filters.estado}
-                  onChange={handleFilterChange}
-                >
-                  <option value="">Todos</option>
-                  {estados.map((estado) => (
-                    <option key={estado} value={estado}>
-                      {estado}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Precio minimo
-                <input
-                  name="precioMin"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={filters.precioMin}
-                  onChange={handleFilterChange}
-                  placeholder="0.00"
-                />
-              </label>
-
-              <label>
-                Precio maximo
-                <input
-                  name="precioMax"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={filters.precioMax}
-                  onChange={handleFilterChange}
-                  placeholder="50.00"
-                />
-              </label>
-            </div>
-
-            <div className="filters-actions">
-              <span>
-                {hasActiveFilters
-                  ? 'Filtros activos'
-                  : 'Mostrando todo el catalogo'}
-              </span>
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={clearFilters}
-                disabled={!hasActiveFilters}
-              >
-                Limpiar filtros
-              </button>
-            </div>
-          </div>
-
-          {loading ? (
-            <div className="loader">Cargando prendas...</div>
-          ) : prendas.length === 0 ? (
-            <div className="empty-state">Todavia no hay prendas publicadas.</div>
-          ) : filteredPrendas.length === 0 ? (
-            <div className="empty-state">
-              No encontramos prendas con esos filtros.
-            </div>
-          ) : (
-            <div className="grid">
-              {filteredPrendas.map((prenda) => (
-                <PrendaCard
-                  key={prenda.id}
-                  prenda={prenda}
-                  isSelected={selectedPrenda?.id === prenda.id}
-                  canManage={currentUser?.id === prenda.usuario_id}
-                  isFavorite={isFavorite(prenda.id)}
-                  onSelect={handleSelectPrenda}
-                  onDelete={handleDelete}
-                  onToggleFavorite={handleToggleFavorite}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-
-        {selectedPrenda && (
-          <section className="detail-panel" aria-labelledby="detail-title">
-            <div className="detail-media">
-              <PrendaImage
-                className="detail-image"
-                placeholderClassName="detail-placeholder"
-                src={selectedPrenda.imagen_url}
-                alt={selectedPrenda.titulo}
-                label={selectedPrenda.categoria}
-              />
-            </div>
-
-            <div className="detail-content">
-              <div className="detail-header">
-                <div>
-                  <p className="eyebrow">Detalle de prenda</p>
-                  <h2 id="detail-title">{selectedPrenda.titulo}</h2>
-                </div>
-
-                <div className="detail-actions">
-                  {currentUser?.id === selectedPrenda.usuario_id && (
-                    <>
-                      <button
-                        className="secondary-button"
-                        type="button"
-                        onClick={() => {
-                          setDetailForm(toEditableForm(selectedPrenda))
-                          setDetailMode(detailMode === 'edit' ? 'view' : 'edit')
-                        }}
-                      >
-                        {detailMode === 'edit' ? 'Cancelar' : 'Editar'}
-                      </button>
-                      <button
-                        className="danger-button"
-                        type="button"
-                        onClick={() => handleDelete(selectedPrenda.id)}
-                      >
-                        Retirar
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {detailMode === 'view' ? (
-                <div className="detail-summary">
-                  <p className="detail-price">
-                    {new Intl.NumberFormat('es-EC', {
-                      style: 'currency',
-                      currency: 'USD',
-                    }).format(selectedPrenda.precio)}
-                  </p>
-                  <p>{selectedPrenda.descripcion}</p>
-
-                  <div className="detail-grid">
-                    <span>Categoria: {selectedPrenda.categoria}</span>
-                    <span>Talla: {selectedPrenda.talla}</span>
-                    <span>Ubicacion: {selectedPrenda.ubicacion}</span>
-                    <span>Estado: {selectedPrenda.estado}</span>
-                    <span>Publicado por: {selectedPrenda.usuario_nombre}</span>
-                    <span>
-                      Intercambio:{' '}
-                      {selectedPrenda.acepta_intercambio ? 'Si' : 'No'}
-                    </span>
-                  </div>
-
-                  {currentUser && currentUser.id !== selectedPrenda.usuario_id && (
-                    <form className="interest-form" onSubmit={handleSendInterest}>
-                      <h3>Enviar solicitud</h3>
-                      <label>
-                        Tipo
-                        <select
-                          name="tipo"
-                          value={interestForm.tipo}
-                          onChange={handleInterestChange}
-                        >
-                          <option value="compra">Me interesa comprar</option>
-                          {selectedPrenda.acepta_intercambio && (
-                            <option value="intercambio">Proponer intercambio</option>
-                          )}
-                        </select>
-                      </label>
-                      <label>
-                        Mensaje
-                        <textarea
-                          name="mensaje"
-                          value={interestForm.mensaje}
-                          onChange={handleInterestChange}
-                          placeholder="Escribe un mensaje corto para coordinar."
-                        />
-                      </label>
-                      <button
-                        className="primary-button"
-                        type="submit"
-                        disabled={interestSubmitting}
-                      >
-                        {interestSubmitting ? 'Enviando...' : 'Enviar solicitud'}
-                      </button>
-                    </form>
-                  )}
-
-                  {currentUser && currentUser.id !== selectedPrenda.usuario_id && (
-                    <button
-                      className="secondary-button"
-                      type="button"
-                      onClick={() => handleToggleFavorite(selectedPrenda)}
-                    >
-                      {isFavorite(selectedPrenda.id)
-                        ? 'Quitar de favoritos'
-                        : 'Guardar en favoritos'}
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <form className="publish-form" onSubmit={handleUpdate}>
-                  <label>
-                    Titulo
-                    <input
-                      name="titulo"
-                      value={detailForm.titulo}
-                      onChange={handleDetailChange}
-                      required
-                    />
-                  </label>
-
-                  <label>
-                    Descripcion
-                    <textarea
-                      name="descripcion"
-                      value={detailForm.descripcion}
-                      onChange={handleDetailChange}
-                      required
-                    />
-                  </label>
-
-                  <div className="form-grid detail-form-grid">
-                    <label>
-                      Precio
-                      <input
-                        name="precio"
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        value={detailForm.precio}
-                        onChange={handleDetailChange}
-                        required
-                      />
-                    </label>
-
-                    <label>
-                      Talla
-                      <input
-                        name="talla"
-                        value={detailForm.talla}
-                        onChange={handleDetailChange}
-                        required
-                      />
-                    </label>
-
-                    <label>
-                      Categoria
-                      <select
-                        name="categoria"
-                        value={detailForm.categoria}
-                        onChange={handleDetailChange}
-                      >
-                        <option>Camisetas</option>
-                        <option>Chaquetas</option>
-                        <option>Pantalones</option>
-                        <option>Vestidos</option>
-                        <option>Zapatos</option>
-                        <option>Accesorios</option>
-                      </select>
-                    </label>
-
-                    <label>
-                      Estado
-                      <select
-                        name="estado"
-                        value={detailForm.estado}
-                        onChange={handleDetailChange}
-                      >
-                        <option>Disponible</option>
-                        <option>Reservada</option>
-                        <option>Vendida</option>
-                      </select>
-                    </label>
-                  </div>
-
-                  <label>
-                    Ubicacion
-                    <input
-                      name="ubicacion"
-                      value={detailForm.ubicacion}
-                      onChange={handleDetailChange}
-                      required
-                    />
-                  </label>
-
-                  <label>
-                    URL de imagen
-                    <input
-                      name="imagen_url"
-                      value={detailForm.imagen_url}
-                      onChange={handleDetailChange}
-                      placeholder="https://..."
-                    />
-                  </label>
-
-                  <PrendaImage
-                    className="form-image-preview"
-                    placeholderClassName="preview-placeholder"
-                    src={detailForm.imagen_url}
-                    alt="Vista previa de la prenda"
-                    label="Vista previa de imagen"
-                  />
-
-                  <label className="checkbox-row">
-                    <input
-                      name="acepta_intercambio"
-                      type="checkbox"
-                      checked={detailForm.acepta_intercambio}
-                      onChange={handleDetailChange}
-                    />
-                    Acepta intercambio
-                  </label>
-
-                  <button
-                    className="primary-button"
-                    type="submit"
-                    disabled={updating}
-                  >
-                    {updating ? 'Guardando...' : 'Guardar cambios'}
-                  </button>
-                </form>
-              )}
-            </div>
-          </section>
-        )}
-
-        {currentUser && (
-          <section className="favorites-panel" aria-labelledby="favorites-title">
-            <div className="section-heading">
-              <p className="eyebrow">{favorites.length} prendas guardadas</p>
-              <h2 id="favorites-title">Favoritos</h2>
-            </div>
-
-            {favorites.length === 0 ? (
-              <p className="muted-text">Todavia no guardas prendas favoritas.</p>
-            ) : (
-              <div className="favorites-list">
-                {favorites.map((favorite) => (
-                  <article className="favorite-item" key={favorite.id}>
-                    <strong>{favorite.prenda.titulo}</strong>
-                    <span>
-                      {new Intl.NumberFormat('es-EC', {
-                        style: 'currency',
-                        currency: 'USD',
-                      }).format(favorite.prenda.precio)}
-                      {' '}por {favorite.prenda.usuario_nombre}
-                    </span>
-                    <div className="request-actions">
-                      <button
-                        type="button"
-                        onClick={() => handleSelectPrenda(favorite.prenda)}
-                      >
-                        Ver detalle
-                      </button>
-                      <button
-                        className="secondary-button"
-                        type="button"
-                        onClick={() => handleToggleFavorite(favorite.prenda)}
-                      >
-                        Quitar
-                      </button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-
-        {currentUser && (
-          <section className="requests-panel" aria-labelledby="requests-title">
-            <div className="section-heading">
-              <p className="eyebrow">Interacciones</p>
-              <h2 id="requests-title">Solicitudes</h2>
-            </div>
-
-            <div className="requests-grid">
-              <div className="requests-column">
-                <h3>Recibidas</h3>
-                {receivedRequests.length === 0 ? (
-                  <p className="muted-text">Todavia no recibes solicitudes.</p>
-                ) : (
-                  receivedRequests.map((request) => (
-                    <article className="request-item" key={request.id}>
-                      <strong>{request.prenda_titulo}</strong>
-                      <span>
-                        {request.interesado_nombre} - {request.tipo}
-                      </span>
-                      {request.mensaje && <p>{request.mensaje}</p>}
-                      <small>{request.estado}</small>
-                      {request.estado === 'Pendiente' && (
-                        <div className="request-actions">
-                          <button
-                            type="button"
-                            onClick={() => handleRequestStatus(request.id, 'Aceptada')}
-                          >
-                            Aceptar
-                          </button>
-                          <button
-                            className="danger-button"
-                            type="button"
-                            onClick={() => handleRequestStatus(request.id, 'Rechazada')}
-                          >
-                            Rechazar
-                          </button>
-                        </div>
-                      )}
-                    </article>
-                  ))
-                )}
-              </div>
-
-              <div className="requests-column">
-                <h3>Enviadas</h3>
-                {sentRequests.length === 0 ? (
-                  <p className="muted-text">Todavia no envias solicitudes.</p>
-                ) : (
-                  sentRequests.map((request) => (
-                    <article className="request-item" key={request.id}>
-                      <strong>{request.prenda_titulo}</strong>
-                      <span>
-                        Para {request.propietario_nombre} - {request.tipo}
-                      </span>
-                      {request.mensaje && <p>{request.mensaje}</p>}
-                      <small>{request.estado}</small>
-                    </article>
-                  ))
-                )}
-              </div>
-            </div>
-          </section>
-        )}
+        {error && <div className="alert">{error}</div>}
+        {renderScreen()}
       </main>
     </div>
   )

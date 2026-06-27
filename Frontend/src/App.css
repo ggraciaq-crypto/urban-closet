@@ -20,6 +20,31 @@
   line-height: 1.1;
 }
 
+.app-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.app-nav button {
+  min-width: 104px;
+}
+
+.app-nav .nav-active {
+  background: #1c1b1f;
+  border-color: #1c1b1f;
+  color: #ffffff;
+}
+
+.session-note {
+  margin: 12px 0 0;
+  color: #675c63;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
 .main-content {
   width: min(1120px, calc(100% - 32px));
   margin: 0 auto;
@@ -35,6 +60,7 @@
 .favorites-panel,
 .requests-panel,
 .filters-panel,
+.screen-message,
 .card,
 .empty-state,
 .loader,
@@ -48,7 +74,8 @@
 .publish-panel,
 .catalog-section,
 .favorites-panel,
-.requests-panel {
+.requests-panel,
+.screen-message {
   display: grid;
   gap: 16px;
   padding: 18px;
@@ -403,6 +430,12 @@ button:disabled {
   overflow: hidden;
 }
 
+.detail-empty {
+  grid-template-columns: 1fr;
+  gap: 12px;
+  padding: 18px;
+}
+
 .detail-media {
   min-height: 320px;
   background: #f1e7ec;
@@ -603,6 +636,8 @@ button:disabled {
   .publish-panel,
   .catalog-section,
   .favorites-panel,
+  .requests-panel,
+  .screen-message,
   .detail-content {
     padding: 12px;
   }
