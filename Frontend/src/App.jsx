@@ -8,6 +8,13 @@ import PrendaDetailScreen from './screens/PrendaDetailScreen'
 import PublishScreen from './screens/PublishScreen'
 import RequestsScreen from './screens/RequestsScreen'
 import {
+  initialAuthForm,
+  initialFilters,
+  initialForm,
+  initialInterestForm,
+} from './constants/forms'
+import { getInitialPath, isKnownPath, normalizePath } from './constants/routes'
+import {
   addFavorito,
   createPrenda,
   createSolicitud,
@@ -22,71 +29,8 @@ import {
   updatePrenda,
   updateSolicitud,
 } from './services/api'
-
-const appRoutes = ['/catalogo', '/publicar', '/favoritos', '/solicitudes', '/cuenta']
-
-const initialForm = {
-  titulo: '',
-  descripcion: '',
-  precio: '',
-  talla: '',
-  categoria: 'Camisetas',
-  ubicacion: '',
-  acepta_intercambio: false,
-  estado: 'Disponible',
-  imagen_url: '',
-}
-
-const initialAuthForm = {
-  nombre: '',
-  email: '',
-  password: '',
-}
-
-const initialFilters = {
-  query: '',
-  categoria: '',
-  talla: '',
-  ubicacion: '',
-  estado: '',
-  precioMin: '',
-  precioMax: '',
-}
-
-const initialInterestForm = {
-  tipo: 'compra',
-  mensaje: '',
-}
-
-const normalizeText = (value) => value.toString().trim().toLowerCase()
-
-const toEditableForm = (prenda) => ({
-  titulo: prenda.titulo,
-  descripcion: prenda.descripcion,
-  precio: String(prenda.precio),
-  talla: prenda.talla,
-  categoria: prenda.categoria,
-  ubicacion: prenda.ubicacion,
-  acepta_intercambio: prenda.acepta_intercambio,
-  estado: prenda.estado,
-  imagen_url: prenda.imagen_url || '',
-})
-
-const normalizePath = (path) => {
-  if (!path || path === '/') {
-    return '/catalogo'
-  }
-
-  return path
-}
-
-const isKnownPath = (path) =>
-  appRoutes.includes(path) || path.startsWith('/prenda/')
-
-const getInitialPath = () => {
-  const path = normalizePath(window.location.pathname)
-  return isKnownPath(path) ? path : '/catalogo'
-}
+import { toEditableForm } from './utils/prendas'
+import { normalizeText } from './utils/text'
 
 function App() {
   const [prendas, setPrendas] = useState([])
