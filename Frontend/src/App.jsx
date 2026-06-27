@@ -7,8 +7,22 @@ import FavoritesScreen from './screens/FavoritesScreen'
 import PrendaDetailScreen from './screens/PrendaDetailScreen'
 import PublishScreen from './screens/PublishScreen'
 import RequestsScreen from './screens/RequestsScreen'
+import {
+  addFavorito,
+  createPrenda,
+  createSolicitud,
+  deletePrenda,
+  getFavoritos,
+  getPrendas,
+  getSolicitudesEnviadas,
+  getSolicitudesRecibidas,
+  loginUser,
+  registerUser,
+  removeFavorito,
+  updatePrenda,
+  updateSolicitud,
+} from './services/api'
 
-const API_URL = 'http://127.0.0.1:8000'
 const appRoutes = ['/catalogo', '/publicar', '/favoritos', '/solicitudes', '/cuenta']
 
 const initialForm = {
@@ -100,11 +114,6 @@ function App() {
 
   const currentUser = session?.user || null
   const accessToken = session?.token || null
-  const authHeaders = accessToken
-    ? {
-        Authorization: `Bearer ${accessToken}`,
-      }
-    : {}
 
   const categorias = [...new Set(prendas.map((prenda) => prenda.categoria))].sort()
   const tallas = [...new Set(prendas.map((prenda) => prenda.talla))].sort()
@@ -198,14 +207,7 @@ function App() {
   useEffect(() => {
     let activo = true
 
-    fetch(`${API_URL}/prendas`)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('No se pudo cargar el catalogo')
-        }
-
-        return response.json()
-      })
+    getPrendas()
       .then((data) => {
         if (activo) {
           setPrendas(data)
@@ -232,26 +234,11 @@ function App() {
       return
     }
 
-    const headers = {
-      Authorization: `Bearer ${accessToken}`,
-    }
-
     Promise.all([
-      fetch(`${API_URL}/favoritos`, { headers }),
-      fetch(`${API_URL}/solicitudes/enviadas`, { headers }),
-      fetch(`${API_URL}/solicitudes/recibidas`, { headers }),
+      getFavoritos(accessToken),
+      getSolicitudesEnviadas(accessToken),
+      getSolicitudesRecibidas(accessToken),
     ])
-      .then(([favoritesResponse, sentResponse, receivedResponse]) => {
-        if (!favoritesResponse.ok || !sentResponse.ok || !receivedResponse.ok) {
-          throw new Error('No pudimos cargar tus solicitudes')
-        }
-
-        return Promise.all([
-          favoritesResponse.json(),
-          sentResponse.json(),
-          receivedResponse.json(),
-        ])
-      })
       .then(([favoritesData, sentData, receivedData]) => {
         setFavorites(favoritesData)
         setSentRequests(sentData)
@@ -293,7 +280,6 @@ function App() {
     setAuthSubmitting(true)
     setError('')
 
-    const endpoint = authMode === 'login' ? '/auth/login' : '/auth/register'
     const payload =
       authMode === 'login'
         ? {
@@ -303,23 +289,8 @@ function App() {
         : authForm
 
     try {
-      const response = await fetch(`${API_URL}${endpoint}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-      })
-
-      if (!response.ok) {
-        throw new Error(
-          authMode === 'login'
-            ? 'No pudimos iniciar sesion'
-            : 'No pudimos crear la cuenta',
-        )
-      }
-
-      const authSession = await response.json()
+      const authSession =
+        authMode === 'login' ? await loginUser(payload) : await registerUser(payload)
       localStorage.removeItem('floormall-user')
       localStorage.setItem('floormall-session', JSON.stringify(authSession))
       setSession(authSession)
@@ -388,20 +359,7 @@ function App() {
     }
 
     try {
-      const response = await fetch(`${API_URL}/prendas`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...authHeaders,
-        },
-        body: JSON.stringify(payload),
-      })
-
-      if (!response.ok) {
-        throw new Error('Revisa los datos de la prenda')
-      }
-
-      const nuevaPrenda = await response.json()
+      const nuevaPrenda = await createPrenda(payload, accessToken)
       setPrendas((currentPrendas) => [nuevaPrenda, ...currentPrendas])
       setDetailForm(toEditableForm(nuevaPrenda))
       setDetailMode('view')
@@ -432,15 +390,7 @@ function App() {
     setError('')
 
     try {
-      const response = await fetch(`${API_URL}/prendas/${prendaId}`, {
-        method: 'DELETE',
-        headers: authHeaders,
-      })
-
-      if (!response.ok) {
-        throw new Error('No se pudo eliminar la prenda')
-      }
-
+      await deletePrenda(prendaId, accessToken)
       setPrendas((currentPrendas) =>
         currentPrendas.filter((prenda) => prenda.id !== prendaId),
       )
@@ -478,20 +428,11 @@ function App() {
     }
 
     try {
-      const response = await fetch(`${API_URL}/prendas/${selectedPrenda.id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          ...authHeaders,
-        },
-        body: JSON.stringify(payload),
-      })
-
-      if (!response.ok) {
-        throw new Error('No se pudo actualizar la prenda')
-      }
-
-      const prendaActualizada = await response.json()
+      const prendaActualizada = await updatePrenda(
+        selectedPrenda.id,
+        payload,
+        accessToken,
+      )
       setPrendas((currentPrendas) =>
         currentPrendas.map((prenda) =>
           prenda.id === prendaActualizada.id ? prendaActualizada : prenda,
@@ -523,24 +464,14 @@ function App() {
     setError('')
 
     try {
-      const response = await fetch(`${API_URL}/solicitudes`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...authHeaders,
-        },
-        body: JSON.stringify({
+      const nuevaSolicitud = await createSolicitud(
+        {
           prenda_id: selectedPrenda.id,
           tipo: interestForm.tipo,
           mensaje: interestForm.mensaje.trim() || null,
-        }),
-      })
-
-      if (!response.ok) {
-        throw new Error('No pudimos enviar la solicitud')
-      }
-
-      const nuevaSolicitud = await response.json()
+        },
+        accessToken,
+      )
       setSentRequests((currentRequests) => [nuevaSolicitud, ...currentRequests])
       setInterestForm({
         ...initialInterestForm,
@@ -562,20 +493,11 @@ function App() {
     setError('')
 
     try {
-      const response = await fetch(`${API_URL}/solicitudes/${solicitudId}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          ...authHeaders,
-        },
-        body: JSON.stringify({ estado }),
-      })
-
-      if (!response.ok) {
-        throw new Error('No pudimos actualizar la solicitud')
-      }
-
-      const solicitudActualizada = await response.json()
+      const solicitudActualizada = await updateSolicitud(
+        solicitudId,
+        estado,
+        accessToken,
+      )
       setReceivedRequests((currentRequests) =>
         currentRequests.map((request) =>
           request.id === solicitudActualizada.id ? solicitudActualizada : request,
@@ -604,21 +526,13 @@ function App() {
     const alreadyFavorite = isFavorite(prenda.id)
 
     try {
-      const response = await fetch(`${API_URL}/favoritos/${prenda.id}`, {
-        method: alreadyFavorite ? 'DELETE' : 'POST',
-        headers: authHeaders,
-      })
-
-      if (!response.ok && response.status !== 204) {
-        throw new Error('No pudimos actualizar favoritos')
-      }
-
       if (alreadyFavorite) {
+        await removeFavorito(prenda.id, accessToken)
         setFavorites((currentFavorites) =>
           currentFavorites.filter((favorite) => favorite.prenda_id !== prenda.id),
         )
       } else {
-        const nuevoFavorito = await response.json()
+        const nuevoFavorito = await addFavorito(prenda.id, accessToken)
         setFavorites((currentFavorites) => [nuevoFavorito, ...currentFavorites])
       }
     } catch (err) {
