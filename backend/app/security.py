@@ -2,16 +2,13 @@ import base64
 import hashlib
 import hmac
 import json
-import os
 import time
 
 from fastapi import Header, HTTPException, status
 
+from app.core.config import settings
 from app.models import User
 from app.repository import obtener_usuario
-
-TOKEN_SECRET = os.environ.get("FLOORMALL_TOKEN_SECRET", "floormall-dev-secret")
-TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7
 
 
 def encode_part(data: bytes) -> str:
@@ -25,7 +22,7 @@ def decode_part(data: str) -> bytes:
 
 def sign_payload(payload: str) -> str:
     signature = hmac.new(
-        TOKEN_SECRET.encode("utf-8"),
+        settings.token_secret.encode("utf-8"),
         payload.encode("utf-8"),
         hashlib.sha256,
     ).digest()
@@ -35,7 +32,7 @@ def sign_payload(payload: str) -> str:
 def create_access_token(user: User) -> str:
     payload = {
         "sub": user.id,
-        "exp": int(time.time()) + TOKEN_TTL_SECONDS,
+        "exp": int(time.time()) + settings.token_ttl_seconds,
     }
     encoded_payload = encode_part(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
     signature = sign_payload(encoded_payload)
