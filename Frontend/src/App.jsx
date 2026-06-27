@@ -62,9 +62,9 @@ function App() {
   const [authMode, setAuthMode] = useState('login')
   const [authForm, setAuthForm] = useState(initialAuthForm)
   const [authSubmitting, setAuthSubmitting] = useState(false)
-  const [currentUser, setCurrentUser] = useState(() => {
-    const storedUser = localStorage.getItem('floormall-user')
-    return storedUser ? JSON.parse(storedUser) : null
+  const [session, setSession] = useState(() => {
+    const storedSession = localStorage.getItem('floormall-session')
+    return storedSession ? JSON.parse(storedSession) : null
   })
   const [filters, setFilters] = useState(initialFilters)
   const [selectedPrenda, setSelectedPrenda] = useState(null)
@@ -75,6 +75,13 @@ function App() {
   const [sentRequests, setSentRequests] = useState([])
   const [receivedRequests, setReceivedRequests] = useState([])
   const [favorites, setFavorites] = useState([])
+  const currentUser = session?.user || null
+  const accessToken = session?.token || null
+  const authHeaders = accessToken
+    ? {
+        Authorization: `Bearer ${accessToken}`,
+      }
+    : {}
 
   const categorias = [...new Set(prendas.map((prenda) => prenda.categoria))].sort()
   const tallas = [...new Set(prendas.map((prenda) => prenda.talla))].sort()
@@ -168,7 +175,7 @@ function App() {
     }
 
     const headers = {
-      'X-User-Id': String(currentUser.id),
+      Authorization: `Bearer ${accessToken}`,
     }
 
     Promise.all([
@@ -193,7 +200,7 @@ function App() {
         setReceivedRequests(receivedData)
       })
       .catch((err) => setError(err.message))
-  }, [currentUser])
+  }, [currentUser, accessToken])
 
   const handleChange = (event) => {
     const { name, value, type, checked } = event.target
@@ -254,9 +261,10 @@ function App() {
         )
       }
 
-      const user = await response.json()
-      localStorage.setItem('floormall-user', JSON.stringify(user))
-      setCurrentUser(user)
+      const authSession = await response.json()
+      localStorage.removeItem('floormall-user')
+      localStorage.setItem('floormall-session', JSON.stringify(authSession))
+      setSession(authSession)
       setAuthForm(initialAuthForm)
     } catch (err) {
       setError(err.message)
@@ -267,7 +275,8 @@ function App() {
 
   const handleLogout = () => {
     localStorage.removeItem('floormall-user')
-    setCurrentUser(null)
+    localStorage.removeItem('floormall-session')
+    setSession(null)
     setFavorites([])
     setSentRequests([])
     setReceivedRequests([])
@@ -322,7 +331,7 @@ function App() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-User-Id': String(currentUser.id),
+          ...authHeaders,
         },
         body: JSON.stringify(payload),
       })
@@ -363,9 +372,7 @@ function App() {
     try {
       const response = await fetch(`${API_URL}/prendas/${prendaId}`, {
         method: 'DELETE',
-        headers: {
-          'X-User-Id': String(currentUser.id),
-        },
+        headers: authHeaders,
       })
 
       if (!response.ok) {
@@ -412,7 +419,7 @@ function App() {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'X-User-Id': String(currentUser.id),
+          ...authHeaders,
         },
         body: JSON.stringify(payload),
       })
@@ -457,7 +464,7 @@ function App() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-User-Id': String(currentUser.id),
+          ...authHeaders,
         },
         body: JSON.stringify({
           prenda_id: selectedPrenda.id,
@@ -495,7 +502,7 @@ function App() {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'X-User-Id': String(currentUser.id),
+          ...authHeaders,
         },
         body: JSON.stringify({ estado }),
       })
@@ -534,9 +541,7 @@ function App() {
     try {
       const response = await fetch(`${API_URL}/favoritos/${prenda.id}`, {
         method: alreadyFavorite ? 'DELETE' : 'POST',
-        headers: {
-          'X-User-Id': String(currentUser.id),
-        },
+        headers: authHeaders,
       })
 
       if (!response.ok && response.status !== 204) {

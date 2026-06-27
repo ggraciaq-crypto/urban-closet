@@ -1,26 +1,16 @@
-from fastapi import APIRouter, Header, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.models import Prenda, PrendaCreate, PrendaUpdate
+from app.models import Prenda, PrendaCreate, PrendaUpdate, User
 from app.repository import (
     actualizar_prenda,
     crear_prenda,
     eliminar_prenda,
     listar_prendas,
     obtener_prenda,
-    obtener_usuario,
 )
+from app.security import get_current_user
 
 router = APIRouter(prefix="/prendas", tags=["prendas"])
-
-
-def get_current_user_id(x_user_id: int | None = Header(default=None)) -> int:
-    if x_user_id is None or obtener_usuario(x_user_id) is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Debes iniciar sesion",
-        )
-
-    return x_user_id
 
 
 @router.get("", response_model=list[Prenda])
@@ -31,15 +21,9 @@ def get_prendas() -> list[Prenda]:
 @router.post("", response_model=Prenda, status_code=status.HTTP_201_CREATED)
 def post_prenda(
     prenda: PrendaCreate,
-    current_user_id: int = Header(alias="X-User-Id"),
+    current_user: User = Depends(get_current_user),
 ) -> Prenda:
-    if obtener_usuario(current_user_id) is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Debes iniciar sesion",
-        )
-
-    return crear_prenda(prenda, current_user_id)
+    return crear_prenda(prenda, current_user.id)
 
 
 @router.get("/{prenda_id}", response_model=Prenda)
@@ -59,7 +43,7 @@ def get_prenda(prenda_id: int) -> Prenda:
 def patch_prenda(
     prenda_id: int,
     cambios: PrendaUpdate,
-    current_user_id: int = Header(alias="X-User-Id"),
+    current_user: User = Depends(get_current_user),
 ) -> Prenda:
     prenda_actual = obtener_prenda(prenda_id)
 
@@ -69,13 +53,13 @@ def patch_prenda(
             detail="Prenda no encontrada",
         )
 
-    if obtener_usuario(current_user_id) is None or prenda_actual.usuario_id != current_user_id:
+    if prenda_actual.usuario_id != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Solo el usuario que publico esta prenda puede editarla",
         )
 
-    prenda = actualizar_prenda(prenda_id, cambios, current_user_id)
+    prenda = actualizar_prenda(prenda_id, cambios, current_user.id)
 
     if prenda is None:
         raise HTTPException(
@@ -89,7 +73,7 @@ def patch_prenda(
 @router.delete("/{prenda_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_prenda(
     prenda_id: int,
-    current_user_id: int = Header(alias="X-User-Id"),
+    current_user: User = Depends(get_current_user),
 ) -> None:
     prenda_actual = obtener_prenda(prenda_id)
 
@@ -99,13 +83,13 @@ def delete_prenda(
             detail="Prenda no encontrada",
         )
 
-    if obtener_usuario(current_user_id) is None or prenda_actual.usuario_id != current_user_id:
+    if prenda_actual.usuario_id != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Solo el usuario que publico esta prenda puede retirarla",
         )
 
-    eliminada = eliminar_prenda(prenda_id, current_user_id)
+    eliminada = eliminar_prenda(prenda_id, current_user.id)
 
     if not eliminada:
         raise HTTPException(

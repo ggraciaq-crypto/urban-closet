@@ -55,6 +55,11 @@ class User(UserBase):
     id: int
 
 
+class AuthSession(BaseModel):
+    user: User
+    token: str
+
+
 class SolicitudCreate(BaseModel):
     prenda_id: int
     tipo: str = Field(..., pattern="^(compra|intercambio)$")

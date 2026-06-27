@@ -2,16 +2,21 @@ from sqlite3 import IntegrityError
 
 from fastapi import APIRouter, HTTPException, status
 
-from app.models import User, UserCreate, UserLogin
+from app.models import AuthSession, User, UserCreate, UserLogin
 from app.repository import autenticar_usuario, crear_usuario
+from app.security import create_access_token
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/register", response_model=User, status_code=status.HTTP_201_CREATED)
-def register_user(usuario: UserCreate) -> User:
+def create_session(user: User) -> AuthSession:
+    return AuthSession(user=user, token=create_access_token(user))
+
+
+@router.post("/register", response_model=AuthSession, status_code=status.HTTP_201_CREATED)
+def register_user(usuario: UserCreate) -> AuthSession:
     try:
-        return crear_usuario(usuario)
+        return create_session(crear_usuario(usuario))
     except IntegrityError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -19,8 +24,8 @@ def register_user(usuario: UserCreate) -> User:
         ) from exc
 
 
-@router.post("/login", response_model=User)
-def login_user(credentials: UserLogin) -> User:
+@router.post("/login", response_model=AuthSession)
+def login_user(credentials: UserLogin) -> AuthSession:
     usuario = autenticar_usuario(credentials.email, credentials.password)
 
     if usuario is None:
@@ -29,4 +34,4 @@ def login_user(credentials: UserLogin) -> User:
             detail="Email o contrasena incorrectos",
         )
 
-    return usuario
+    return create_session(usuario)

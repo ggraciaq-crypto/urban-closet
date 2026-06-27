@@ -1,41 +1,29 @@
-from fastapi import APIRouter, Header, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.models import Favorito
+from app.models import Favorito, User
 from app.repository import (
     crear_favorito,
     eliminar_favorito,
     listar_favoritos,
-    obtener_usuario,
 )
+from app.security import get_current_user
 
 router = APIRouter(prefix="/favoritos", tags=["favoritos"])
 
 
-def get_current_user_id(current_user_id: int = Header(alias="X-User-Id")) -> int:
-    if obtener_usuario(current_user_id) is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Debes iniciar sesion",
-        )
-
-    return current_user_id
-
-
 @router.get("", response_model=list[Favorito])
 def get_favoritos(
-    current_user_id: int = Header(alias="X-User-Id"),
+    current_user: User = Depends(get_current_user),
 ) -> list[Favorito]:
-    get_current_user_id(current_user_id)
-    return listar_favoritos(current_user_id)
+    return listar_favoritos(current_user.id)
 
 
 @router.post("/{prenda_id}", response_model=Favorito, status_code=status.HTTP_201_CREATED)
 def post_favorito(
     prenda_id: int,
-    current_user_id: int = Header(alias="X-User-Id"),
+    current_user: User = Depends(get_current_user),
 ) -> Favorito:
-    get_current_user_id(current_user_id)
-    favorito = crear_favorito(current_user_id, prenda_id)
+    favorito = crear_favorito(current_user.id, prenda_id)
 
     if favorito is None:
         raise HTTPException(
@@ -49,7 +37,6 @@ def post_favorito(
 @router.delete("/{prenda_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_favorito(
     prenda_id: int,
-    current_user_id: int = Header(alias="X-User-Id"),
+    current_user: User = Depends(get_current_user),
 ) -> None:
-    get_current_user_id(current_user_id)
-    eliminar_favorito(current_user_id, prenda_id)
+    eliminar_favorito(current_user.id, prenda_id)

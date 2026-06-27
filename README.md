@@ -41,9 +41,12 @@ Endpoints principales:
 - `POST /favoritos/{prenda_id}`
 - `DELETE /favoritos/{prenda_id}`
 
-Las operaciones de crear, editar y retirar prendas requieren el header `X-User-Id`
-con el id del usuario autenticado. Es una autenticacion simple para desarrollo
-local; mas adelante deberia reemplazarse por tokens de sesion o JWT.
+Las operaciones protegidas requieren el header `Authorization` con el token
+devuelto por `POST /auth/login` o `POST /auth/register`:
+
+```txt
+Authorization: Bearer <token>
+```
 
 ## Frontend
 
@@ -58,5 +61,4 @@ La aplicacion queda disponible normalmente en `http://localhost:5173`.
 ## Proximos pasos sugeridos
 
 - Implementar subida real de imagenes.
-- Reemplazar `X-User-Id` por autenticacion con tokens.
 - Preparar despliegue con variables de entorno.
