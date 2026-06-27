@@ -11,4 +11,12 @@ npm run build
 npm run lint
 ```
 
-El frontend consume la API en `http://127.0.0.1:8000`.
+## Configuracion
+
+El frontend consume la API definida en `VITE_API_URL`.
+
+```bash
+cp .env.example .env.local
+```
+
+Si no existe esa variable, usa `http://127.0.0.1:8000` como valor local por defecto.
