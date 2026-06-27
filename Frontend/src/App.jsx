@@ -7,8 +7,8 @@ import FavoritesScreen from './screens/FavoritesScreen'
 import PrendaDetailScreen from './screens/PrendaDetailScreen'
 import PublishScreen from './screens/PublishScreen'
 import RequestsScreen from './screens/RequestsScreen'
+import useAuth from './hooks/useAuth'
 import {
-  initialAuthForm,
   initialFilters,
   initialForm,
   initialInterestForm,
@@ -23,8 +23,6 @@ import {
   getPrendas,
   getSolicitudesEnviadas,
   getSolicitudesRecibidas,
-  loginUser,
-  registerUser,
   removeFavorito,
   updatePrenda,
   updateSolicitud,
@@ -39,13 +37,6 @@ function App() {
   const [updating, setUpdating] = useState(false)
   const [error, setError] = useState('')
   const [form, setForm] = useState(initialForm)
-  const [authMode, setAuthMode] = useState('login')
-  const [authForm, setAuthForm] = useState(initialAuthForm)
-  const [authSubmitting, setAuthSubmitting] = useState(false)
-  const [session, setSession] = useState(() => {
-    const storedSession = localStorage.getItem('floormall-session')
-    return storedSession ? JSON.parse(storedSession) : null
-  })
   const [filters, setFilters] = useState(initialFilters)
   const [detailMode, setDetailMode] = useState('view')
   const [detailForm, setDetailForm] = useState(initialForm)
@@ -56,8 +47,38 @@ function App() {
   const [favorites, setFavorites] = useState([])
   const [currentPath, setCurrentPath] = useState(getInitialPath)
 
-  const currentUser = session?.user || null
-  const accessToken = session?.token || null
+  const navigate = (path) => {
+    const nextPath = normalizePath(path)
+
+    if (!isKnownPath(nextPath)) {
+      return
+    }
+
+    window.history.pushState({}, '', nextPath)
+    setCurrentPath(nextPath)
+  }
+
+  const {
+    accessToken,
+    authForm,
+    authMode,
+    authSubmitting,
+    currentUser,
+    handleAuthChange,
+    handleAuthSubmit,
+    handleLogout,
+    setAuthMode,
+  } = useAuth({
+    onError: setError,
+    onLoginSuccess: () => navigate('/catalogo'),
+    onLogoutSuccess: () => {
+      setFavorites([])
+      setSentRequests([])
+      setReceivedRequests([])
+      setDetailMode('view')
+      navigate('/cuenta')
+    },
+  })
 
   const categorias = [...new Set(prendas.map((prenda) => prenda.categoria))].sort()
   const tallas = [...new Set(prendas.map((prenda) => prenda.talla))].sort()
@@ -120,17 +141,6 @@ function App() {
   })
 
   const hasActiveFilters = Object.values(filters).some(Boolean)
-
-  const navigate = (path) => {
-    const nextPath = normalizePath(path)
-
-    if (!isKnownPath(nextPath)) {
-      return
-    }
-
-    window.history.pushState({}, '', nextPath)
-    setCurrentPath(nextPath)
-  }
 
   useEffect(() => {
     const handlePopState = () => {
@@ -209,53 +219,6 @@ function App() {
 
   const clearFilters = () => {
     setFilters(initialFilters)
-  }
-
-  const handleAuthChange = (event) => {
-    const { name, value } = event.target
-    setAuthForm((currentForm) => ({
-      ...currentForm,
-      [name]: value,
-    }))
-  }
-
-  const handleAuthSubmit = async (event) => {
-    event.preventDefault()
-    setAuthSubmitting(true)
-    setError('')
-
-    const payload =
-      authMode === 'login'
-        ? {
-            email: authForm.email,
-            password: authForm.password,
-          }
-        : authForm
-
-    try {
-      const authSession =
-        authMode === 'login' ? await loginUser(payload) : await registerUser(payload)
-      localStorage.removeItem('floormall-user')
-      localStorage.setItem('floormall-session', JSON.stringify(authSession))
-      setSession(authSession)
-      setAuthForm(initialAuthForm)
-      navigate('/catalogo')
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setAuthSubmitting(false)
-    }
-  }
-
-  const handleLogout = () => {
-    localStorage.removeItem('floormall-user')
-    localStorage.removeItem('floormall-session')
-    setSession(null)
-    setFavorites([])
-    setSentRequests([])
-    setReceivedRequests([])
-    setDetailMode('view')
-    navigate('/cuenta')
   }
 
   const handleDetailChange = (event) => {
