@@ -1,9 +1,18 @@
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
+const isFormData = (body) => body instanceof FormData
+
+export const resolveApiAssetUrl = (url) => {
+  if (!url || !url.startsWith('/')) {
+    return url
+  }
+
+  return `${API_URL}${url}`
+}
 
 const buildHeaders = ({ token, body }) => {
   const headers = {}
 
-  if (body) {
+  if (body && !isFormData(body)) {
     headers['Content-Type'] = 'application/json'
   }
 
@@ -21,7 +30,7 @@ const request = async (
   const response = await fetch(`${API_URL}${path}`, {
     method,
     headers: buildHeaders({ token, body }),
-    body: body ? JSON.stringify(body) : undefined,
+    body: body ? (isFormData(body) ? body : JSON.stringify(body)) : undefined,
   })
 
   if (!response.ok) {
@@ -74,6 +83,18 @@ export const updatePrenda = (prendaId, prenda, token) =>
     body: prenda,
     errorMessage: 'No se pudo actualizar la prenda',
   })
+
+export const uploadPrendaImage = (file, token) => {
+  const formData = new FormData()
+  formData.append('imagen', file)
+
+  return request('/prendas/imagenes', {
+    method: 'POST',
+    token,
+    body: formData,
+    errorMessage: 'No pudimos subir la imagen',
+  })
+}
 
 export const deletePrenda = (prendaId, token) =>
   request(`/prendas/${prendaId}`, {

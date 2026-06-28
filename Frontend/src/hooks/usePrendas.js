@@ -5,6 +5,7 @@ import {
   deletePrenda,
   getPrendas,
   updatePrenda,
+  uploadPrendaImage,
 } from '../services/api'
 import { toEditableForm } from '../utils/prendas'
 import { normalizeText } from '../utils/text'
@@ -14,6 +15,8 @@ function usePrendas({ accessToken, currentPath, currentUser, navigate, onError }
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [updating, setUpdating] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [uploadingDetailImage, setUploadingDetailImage] = useState(false)
   const [form, setForm] = useState(initialForm)
   const [filters, setFilters] = useState(initialFilters)
   const [detailMode, setDetailMode] = useState('view')
@@ -132,6 +135,58 @@ function usePrendas({ accessToken, currentPath, currentUser, navigate, onError }
       ...currentForm,
       [name]: type === 'checkbox' ? checked : value,
     }))
+  }
+
+  const uploadImageFile = async (file, onSuccess, setUploading) => {
+    if (!file) {
+      return
+    }
+
+    if (!currentUser) {
+      onError('Debes iniciar sesion para subir una imagen')
+      navigate('/cuenta')
+      return
+    }
+
+    setUploading(true)
+    onError('')
+
+    try {
+      const data = await uploadPrendaImage(file, accessToken)
+      onSuccess(data.imagen_url)
+    } catch (err) {
+      onError(err.message)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const handleImageUpload = (event) => {
+    const file = event.target.files?.[0]
+    uploadImageFile(
+      file,
+      (imagenUrl) =>
+        setForm((currentForm) => ({
+          ...currentForm,
+          imagen_url: imagenUrl,
+        })),
+      setUploadingImage,
+    )
+    event.target.value = ''
+  }
+
+  const handleDetailImageUpload = (event) => {
+    const file = event.target.files?.[0]
+    uploadImageFile(
+      file,
+      (imagenUrl) =>
+        setDetailForm((currentForm) => ({
+          ...currentForm,
+          imagen_url: imagenUrl,
+        })),
+      setUploadingDetailImage,
+    )
+    event.target.value = ''
   }
 
   const handleSelectPrenda = (prenda) => {
@@ -269,7 +324,9 @@ function usePrendas({ accessToken, currentPath, currentUser, navigate, onError }
     handleChange,
     handleDelete,
     handleDetailChange,
+    handleDetailImageUpload,
     handleFilterChange,
+    handleImageUpload,
     handleSelectPrenda,
     handleSubmit,
     handleUpdate,
@@ -282,6 +339,8 @@ function usePrendas({ accessToken, currentPath, currentUser, navigate, onError }
     selectedPrendaId,
     setDetailMode,
     submitting,
+    uploadingDetailImage,
+    uploadingImage,
     updating,
   }
 }

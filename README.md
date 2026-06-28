@@ -8,7 +8,7 @@ Marketplace de ropa de segunda mano construido con FastAPI y React.
 - Registro e inicio de sesion de usuarios.
 - Validacion de datos con modelos Pydantic.
 - Persistencia local con SQLite.
-- Frontend React/Vite con catalogo, busqueda, filtros, sesion de usuario, favoritos, formulario de publicacion, preview de imagen por URL, detalle, edicion, retiro de prendas propias y solicitudes de interes.
+- Frontend React/Vite con catalogo, busqueda, filtros, sesion de usuario, favoritos, formulario de publicacion, subida/preview de imagen, detalle, edicion, retiro de prendas propias y solicitudes de interes.
 - Interfaz separada en pantallas principales para catalogo, publicacion, favoritos, solicitudes, cuenta y detalle de prenda.
 
 ## Backend
@@ -24,6 +24,9 @@ La API queda disponible en `http://127.0.0.1:8000`.
 La base de datos local se crea automaticamente en `backend/floormall.sqlite3`.
 Ese archivo esta ignorado por Git porque contiene datos de desarrollo.
 
+Las imagenes subidas se sirven desde `/uploads` y se guardan por defecto en
+`backend/uploads`. Puedes cambiar esa ruta con `FLOORMALL_UPLOAD_DIR`.
+
 Endpoints principales:
 
 - `GET /test`
@@ -32,6 +35,7 @@ Endpoints principales:
 - `GET /prendas`
 - `GET /prendas/{id}`
 - `POST /prendas`
+- `POST /prendas/imagenes`
 - `PATCH /prendas/{id}`
 - `DELETE /prendas/{id}`
 - `POST /solicitudes`
@@ -70,5 +74,4 @@ La navegacion del frontend usa rutas internas con History API:
 
 ## Proximos pasos sugeridos
 
-- Implementar subida real de imagenes.
 - Preparar despliegue con variables de entorno.

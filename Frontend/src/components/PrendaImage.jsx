@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { resolveApiAssetUrl } from '../services/api'
 
 function PrendaImage({ src, alt, label, className = '', placeholderClassName = '' }) {
   const [hasError, setHasError] = useState(false)
-  const cleanSrc = src?.trim()
+  const cleanSrc = resolveApiAssetUrl(src?.trim())
   const showImage = cleanSrc && !hasError
 
   if (showImage) {

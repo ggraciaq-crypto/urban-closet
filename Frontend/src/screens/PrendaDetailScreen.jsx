@@ -8,9 +8,11 @@ function PrendaDetailScreen({
   updating,
   interestForm,
   interestSubmitting,
+  uploadingDetailImage,
   isFavorite,
   onNavigate,
   onDetailChange,
+  onDetailImageUpload,
   onDetailModeChange,
   onPrepareEdit,
   onUpdate,
@@ -215,6 +217,18 @@ function PrendaDetailScreen({
                 placeholder="https://..."
               />
             </label>
+
+            <label>
+              Subir imagen
+              <input
+                accept="image/*"
+                type="file"
+                onChange={onDetailImageUpload}
+                disabled={uploadingDetailImage}
+              />
+            </label>
+
+            {uploadingDetailImage && <p className="muted-text">Subiendo imagen...</p>}
 
             <PrendaImage
               className="form-image-preview"

@@ -1,6 +1,15 @@
 import PrendaImage from '../components/PrendaImage'
 
-function PublishScreen({ currentUser, form, submitting, onChange, onSubmit, onNavigate }) {
+function PublishScreen({
+  currentUser,
+  form,
+  submitting,
+  uploadingImage,
+  onChange,
+  onImageUpload,
+  onSubmit,
+  onNavigate,
+}) {
   if (!currentUser) {
     return (
       <section className="publish-panel" aria-labelledby="publish-title">
@@ -105,6 +114,18 @@ function PublishScreen({ currentUser, form, submitting, onChange, onSubmit, onNa
             placeholder="https://..."
           />
         </label>
+
+        <label>
+          Subir imagen
+          <input
+            accept="image/*"
+            type="file"
+            onChange={onImageUpload}
+            disabled={uploadingImage}
+          />
+        </label>
+
+        {uploadingImage && <p className="muted-text">Subiendo imagen...</p>}
 
         <PrendaImage
           className="form-image-preview"

@@ -60,7 +60,9 @@ function App() {
     handleChange,
     handleDelete,
     handleDetailChange,
+    handleDetailImageUpload,
     handleFilterChange,
+    handleImageUpload,
     handleSelectPrenda,
     handleSubmit,
     handleUpdate,
@@ -73,6 +75,8 @@ function App() {
     selectedPrendaId,
     setDetailMode,
     submitting,
+    uploadingDetailImage,
+    uploadingImage,
     updating,
   } = usePrendas({
     accessToken,
@@ -159,7 +163,9 @@ function App() {
           currentUser={currentUser}
           form={form}
           submitting={submitting}
+          uploadingImage={uploadingImage}
           onChange={handleChange}
+          onImageUpload={handleImageUpload}
           onSubmit={handleSubmit}
           onNavigate={navigate}
         />
@@ -212,9 +218,11 @@ function App() {
           updating={updating}
           interestForm={interestForm}
           interestSubmitting={interestSubmitting}
+          uploadingDetailImage={uploadingDetailImage}
           isFavorite={isFavorite}
           onNavigate={navigate}
           onDetailChange={handleDetailChange}
+          onDetailImageUpload={handleDetailImageUpload}
           onDetailModeChange={setDetailMode}
           onPrepareEdit={prepareDetailEdit}
           onUpdate={handleUpdate}
