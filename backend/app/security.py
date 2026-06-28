@@ -8,7 +8,7 @@ from fastapi import Header, HTTPException, status
 
 from app.core.config import settings
 from app.models import User
-from app.repository import obtener_usuario
+from app.repositories.users import obtener_usuario
 
 
 def encode_part(data: bytes) -> str:

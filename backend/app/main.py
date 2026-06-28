@@ -1,14 +1,24 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
+from app.repositories.bootstrap import preparar_repositorio
 from app.routers import auth, favoritos, prendas, solicitudes
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    preparar_repositorio()
+    yield
 
 
 app = FastAPI(
     title=settings.app_title,
     description=settings.app_description,
     version=settings.app_version,
+    lifespan=lifespan,
 )
 
 app.add_middleware(

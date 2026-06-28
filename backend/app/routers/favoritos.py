@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.models import Favorito, User
-from app.repository import (
+from app.repositories.favoritos import (
     crear_favorito,
     eliminar_favorito,
     listar_favoritos,
