@@ -25,7 +25,12 @@ const request = async (
   })
 
   if (!response.ok) {
-    throw new Error(errorMessage)
+    const data = await response.json().catch(() => null)
+    const detail = Array.isArray(data?.detail)
+      ? data.detail.map((item) => item.msg).join('. ')
+      : data?.detail
+
+    throw new Error(detail || errorMessage)
   }
 
   if (response.status === 204) {
