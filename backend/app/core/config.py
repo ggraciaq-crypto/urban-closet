@@ -1,5 +1,6 @@
 import os
 from dataclasses import dataclass
+from pathlib import Path
 
 
 DEFAULT_CORS_ORIGINS = (
@@ -44,6 +45,7 @@ class Settings:
     cors_origins: tuple[str, ...]
     token_secret: str
     token_ttl_seconds: int
+    upload_dir: Path
 
 
 def load_settings() -> Settings:
@@ -69,6 +71,12 @@ def load_settings() -> Settings:
         token_ttl_seconds=parse_positive_int_env(
             "FLOORMALL_TOKEN_TTL_SECONDS",
             DEFAULT_TOKEN_TTL_SECONDS,
+        ),
+        upload_dir=Path(
+            os.environ.get(
+                "FLOORMALL_UPLOAD_DIR",
+                Path(__file__).resolve().parent.parent.parent / "uploads",
+            )
         ),
     )
 

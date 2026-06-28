@@ -24,6 +24,7 @@ env/
 *.pid
 *.sqlite
 *.sqlite3
+uploads/
 
 # Build artifacts
 build/

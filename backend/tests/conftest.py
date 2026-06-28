@@ -13,7 +13,9 @@ def client(tmp_path_factory):
         sys.path.insert(0, project_root)
 
     database_path = tmp_path_factory.mktemp("data") / "floormall-test.sqlite3"
+    upload_dir = tmp_path_factory.mktemp("uploads")
     os.environ["FLOORMALL_DATABASE_PATH"] = str(database_path)
+    os.environ["FLOORMALL_UPLOAD_DIR"] = str(upload_dir)
     os.environ["FLOORMALL_TOKEN_SECRET"] = "floormall-test-secret"
 
     app_main = importlib.import_module("app.main")

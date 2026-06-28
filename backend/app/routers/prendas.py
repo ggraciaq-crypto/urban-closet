@@ -1,6 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from pathlib import Path
+from uuid import uuid4
 
-from app.models import Prenda, PrendaCreate, PrendaUpdate, User
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import File, UploadFile
+
+from app.core.config import settings
+from app.models import ImageUploadResponse, Prenda, PrendaCreate, PrendaUpdate, User
 from app.repositories.prendas import (
     actualizar_prenda,
     crear_prenda,
@@ -11,6 +16,8 @@ from app.repositories.prendas import (
 from app.security import get_current_user
 
 router = APIRouter(prefix="/prendas", tags=["prendas"])
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 
 @router.get("", response_model=list[Prenda])
@@ -24,6 +31,45 @@ def post_prenda(
     current_user: User = Depends(get_current_user),
 ) -> Prenda:
     return crear_prenda(prenda, current_user.id)
+
+
+@router.post(
+    "/imagenes",
+    response_model=ImageUploadResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def post_prenda_imagen(
+    imagen: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+) -> ImageUploadResponse:
+    extension = Path(imagen.filename or "").suffix.lower()
+
+    if extension not in ALLOWED_IMAGE_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Formato de imagen no permitido",
+        )
+
+    if not imagen.content_type or not imagen.content_type.startswith("image/"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El archivo debe ser una imagen",
+        )
+
+    content = await imagen.read()
+
+    if len(content) > MAX_IMAGE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La imagen no puede superar 5MB",
+        )
+
+    settings.upload_dir.mkdir(parents=True, exist_ok=True)
+    filename = f"{current_user.id}-{uuid4().hex}{extension}"
+    destination = settings.upload_dir / filename
+    destination.write_bytes(content)
+
+    return ImageUploadResponse(imagen_url=f"/uploads/{filename}")
 
 
 @router.get("/{prenda_id}", response_model=Prenda)

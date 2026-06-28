@@ -191,3 +191,30 @@ def test_cannot_favorite_own_prenda(client):
 
     assert response.status_code == 400
     assert response.json()["detail"] == "No puedes guardar esta prenda como favorita"
+
+
+def test_upload_prenda_image(client):
+    session = register_user(client, "Julia", "julia@example.com")
+
+    response = client.post(
+        "/prendas/imagenes",
+        headers=auth_headers(session["token"]),
+        files={"imagen": ("camisa.png", b"fake-image-content", "image/png")},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["imagen_url"].startswith("/uploads/")
+    assert response.json()["imagen_url"].endswith(".png")
+
+
+def test_upload_prenda_image_rejects_invalid_extension(client):
+    session = register_user(client, "Kevin", "kevin@example.com")
+
+    response = client.post(
+        "/prendas/imagenes",
+        headers=auth_headers(session["token"]),
+        files={"imagen": ("archivo.txt", b"not-image", "image/png")},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Formato de imagen no permitido"

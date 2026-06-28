@@ -37,6 +37,10 @@ class Prenda(PrendaBase):
     usuario_nombre: str
 
 
+class ImageUploadResponse(BaseModel):
+    imagen_url: str
+
+
 class UserBase(BaseModel):
     nombre: str = Field(..., min_length=2, max_length=80)
     email: str = Field(..., min_length=5, max_length=120)
