@@ -1,8 +1,14 @@
 from pathlib import Path
 import sqlite3
+import os
 
 
-DATABASE_PATH = Path(__file__).resolve().parent.parent / "floormall.sqlite3"
+DATABASE_PATH = Path(
+    os.environ.get(
+        "FLOORMALL_DATABASE_PATH",
+        Path(__file__).resolve().parent.parent / "floormall.sqlite3",
+    )
+)
 
 
 def get_connection() -> sqlite3.Connection:
