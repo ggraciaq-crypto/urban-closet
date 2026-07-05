@@ -1,4 +1,4 @@
-const API_URL = 'http://127.0.0.1:8010'
+const API_URL = 'https://urban-closet-backend.onrender.com'
 
 const isFormData = (body) => body instanceof FormData
 
