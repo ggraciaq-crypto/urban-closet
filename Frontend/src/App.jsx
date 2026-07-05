@@ -7,23 +7,29 @@ import FavoritesScreen from './screens/FavoritesScreen'
 import PrendaDetailScreen from './screens/PrendaDetailScreen'
 import PublishScreen from './screens/PublishScreen'
 import RequestsScreen from './screens/RequestsScreen'
+import ConfigScreen from './screens/ConfigScreen'
 import useAuth from './hooks/useAuth'
 import useFavoritos from './hooks/useFavoritos'
 import usePrendas from './hooks/usePrendas'
 import useSolicitudes from './hooks/useSolicitudes'
 import { getInitialPath, isKnownPath, normalizePath } from './constants/routes'
+import MyPublicationsScreen from './screens/MyPublicationsScreen'
+import MessagesScreen from './screens/MessagesScreen'
+import { getMensajesNoLeidos } from './services/api'
+
+
+
 
 function App() {
   const [error, setError] = useState('')
-  const [currentPath, setCurrentPath] = useState(getInitialPath)
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0)
+  const [currentPath, setCurrentPath] = useState(() =>
+    window.location.pathname === '/' ? '/cuenta' : getInitialPath()
+  )
 
   const navigate = (path) => {
     const nextPath = normalizePath(path)
-
-    if (!isKnownPath(nextPath)) {
-      return
-    }
-
+    if (!isKnownPath(nextPath)) return
     window.history.pushState({}, '', nextPath)
     setCurrentPath(nextPath)
   }
@@ -37,6 +43,7 @@ function App() {
     handleAuthChange,
     handleAuthSubmit,
     handleLogout,
+    saveSession,
     setAuthMode,
   } = useAuth({
     onError: setError,
@@ -115,17 +122,34 @@ function App() {
     onError: setError,
     selectedPrenda,
   })
+  useEffect(() => {
+  if (!currentUser || !accessToken) {
+    setUnreadMessagesCount(0)
+    return
+  }
 
+  const cargarNoLeidos = () => {
+    getMensajesNoLeidos(accessToken)
+      .then((data) => setUnreadMessagesCount(data.total))
+      .catch(() => setUnreadMessagesCount(0))
+  }
+
+  cargarNoLeidos()
+
+  const intervalId = setInterval(cargarNoLeidos, 5000)
+
+  return () => clearInterval(intervalId)
+}, [currentUser, accessToken, currentPath])
   useEffect(() => {
     const handlePopState = () => {
       const nextPath = normalizePath(window.location.pathname)
-      setCurrentPath(isKnownPath(nextPath) ? nextPath : '/catalogo')
+      setCurrentPath(isKnownPath(nextPath) ? nextPath : '/cuenta')
     }
 
     if (window.location.pathname === '/') {
-      window.history.replaceState({}, '', '/catalogo')
+      window.history.replaceState({}, '', '/cuenta')
     } else if (!isKnownPath(window.location.pathname)) {
-      window.history.replaceState({}, '', '/catalogo')
+      window.history.replaceState({}, '', '/cuenta')
     }
 
     window.addEventListener('popstate', handlePopState)
@@ -137,24 +161,60 @@ function App() {
     prepareInterestForPrenda(prenda)
   }
 
+  const handleEditPrenda = (prenda) => {
+  handleSelectPrenda(prenda)
+  setDetailMode('edit')
+}
+
   const renderPrivateScreen = (screen) => {
-    if (currentUser) {
-      return screen
-    }
+    if (currentUser) return screen
 
     return (
       <section className="screen-message">
         <div className="section-heading">
           <p className="eyebrow">Cuenta requerida</p>
-          <h2>Inicia sesion para continuar</h2>
+          <h2>Inicia sesión para continuar</h2>
         </div>
-        <p className="muted-text">Esta seccion guarda informacion propia de tu cuenta.</p>
+        <p className="muted-text">Esta sección guarda información propia de tu cuenta.</p>
         <button className="primary-button" type="button" onClick={() => navigate('/cuenta')}>
           Ir a cuenta
         </button>
       </section>
     )
   }
+
+  const pendingRequestsCount = receivedRequests.filter(
+    (request) => request.estado === 'Pendiente'
+  ).length
+
+  const misPrendas = currentUser
+    ? prendas.filter((prenda) => prenda.usuario_id === currentUser.id)
+    : []
+
+  const misPrendasFiltradas = currentUser
+    ? filteredPrendas.filter((prenda) => prenda.usuario_id === currentUser.id)
+    : []
+
+  const renderCatalog = ({ onlyMine = false } = {}) => (
+    <CatalogScreen
+      prendas={onlyMine ? misPrendas : prendas}
+      filteredPrendas={onlyMine ? misPrendasFiltradas : filteredPrendas}
+      loading={loading}
+      filters={filters}
+      filterOptions={filterOptions}
+      hasActiveFilters={hasActiveFilters}
+      selectedPrendaId={selectedPrendaId}
+      currentUser={currentUser}
+      isFavorite={isFavorite}
+      onFilterChange={handleFilterChange}
+      onClearFilters={clearFilters}
+      onSelectPrenda={handleSelectPrendaWithInterest}
+      onDelete={handleDelete}
+      onToggleFavorite={handleToggleFavorite}
+      pendingRequestsCount={pendingRequestsCount}
+      onNavigate={navigate}
+    />
+  )
 
   const renderScreen = () => {
     if (currentPath === '/publicar') {
@@ -172,6 +232,19 @@ function App() {
       )
     }
 
+    if (currentPath === '/mis-publicaciones') {
+  return renderPrivateScreen(
+    <MyPublicationsScreen
+      prendas={misPrendas}
+      loading={loading}
+      currentUser={currentUser}
+      onNavigate={navigate}
+      onEditPrenda={handleEditPrenda}
+      onDelete={handleDelete}
+    />
+  )
+}
+
     if (currentPath === '/favoritos') {
       return renderPrivateScreen(
         <FavoritesScreen
@@ -179,7 +252,7 @@ function App() {
           onNavigate={navigate}
           onSelectPrenda={handleSelectPrendaWithInterest}
           onToggleFavorite={handleToggleFavorite}
-        />,
+        />
       )
     }
 
@@ -189,9 +262,23 @@ function App() {
           sentRequests={sentRequests}
           receivedRequests={receivedRequests}
           onRequestStatus={handleRequestStatus}
-        />,
+          accessToken={accessToken}
+          currentUser={currentUser}
+          onNavigate={navigate}
+        />
       )
     }
+
+    if (currentPath === '/mensajes') {
+  return renderPrivateScreen(
+    <MessagesScreen
+      sentRequests={sentRequests}
+      receivedRequests={receivedRequests}
+      accessToken={accessToken}
+      currentUser={currentUser}
+    />,
+  )
+}
 
     if (currentPath === '/cuenta') {
       return (
@@ -204,6 +291,19 @@ function App() {
           onAuthChange={handleAuthChange}
           onAuthSubmit={handleAuthSubmit}
           onLogout={handleLogout}
+          onNavigate={navigate}
+        />
+      )
+    }
+
+    if (currentPath === '/configuracion') {
+      return renderPrivateScreen(
+        <ConfigScreen
+          currentUser={currentUser}
+          accessToken={accessToken}
+          onNavigate={navigate}
+          onLogout={handleLogout}
+          onSessionUpdate={saveSession}
         />
       )
     }
@@ -234,31 +334,23 @@ function App() {
       )
     }
 
-    return (
-      <CatalogScreen
-        prendas={prendas}
-        filteredPrendas={filteredPrendas}
-        loading={loading}
-        filters={filters}
-        filterOptions={filterOptions}
-        hasActiveFilters={hasActiveFilters}
-        selectedPrendaId={selectedPrendaId}
-        currentUser={currentUser}
-        isFavorite={isFavorite}
-        onFilterChange={handleFilterChange}
-        onClearFilters={clearFilters}
-        onSelectPrenda={handleSelectPrendaWithInterest}
-        onDelete={handleDelete}
-        onToggleFavorite={handleToggleFavorite}
-      />
-    )
+    return renderCatalog()
   }
 
-  return (
-    <div className="app-container">
-      <AppNav currentPath={currentPath} currentUser={currentUser} onNavigate={navigate} />
+  const isLoginView = currentPath === '/cuenta' && !currentUser
 
-      <main className="main-content">
+  return (
+    <div className={isLoginView ? 'app-container' : 'dashboard-layout'}>
+      {!isLoginView && (
+        <AppNav
+  currentPath={currentPath}
+  currentUser={currentUser}
+  onNavigate={navigate}
+  unreadMessagesCount={unreadMessagesCount}
+/>
+      )}
+
+      <main className={isLoginView ? 'login-main-content' : 'dashboard-content'}>
         {error && <div className="alert">{error}</div>}
         {renderScreen()}
       </main>

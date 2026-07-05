@@ -1,16 +1,17 @@
 import hashlib
 import hmac
 import os
+from sqlite3 import IntegrityError
 
 from app.database import get_connection
-from app.models import User, UserCreate
+from app.models import PasswordUpdate, User, UserCreate, UserUpdate
 from app.repositories.mappers import row_to_user
 
 
 DEFAULT_USER = UserCreate(
-    nombre="Floormall",
-    email="demo@floormall.local",
-    password="floormall-demo",
+    nombre="Urban Closet",
+    email="demo@urbancloset.local",
+    password="urbancloset-demo",
 )
 
 
@@ -34,7 +35,7 @@ def verify_password(password: str, stored_hash: str) -> bool:
 def obtener_usuario(usuario_id: int) -> User | None:
     with get_connection() as connection:
         row = connection.execute(
-            "SELECT id, nombre, email FROM usuarios WHERE id = ?",
+            "SELECT id, nombre, email, foto_url FROM usuarios WHERE id = ?",
             (usuario_id,),
         ).fetchone()
 
@@ -47,7 +48,7 @@ def obtener_usuario(usuario_id: int) -> User | None:
 def obtener_usuario_por_email(email: str) -> User | None:
     with get_connection() as connection:
         row = connection.execute(
-            "SELECT id, nombre, email FROM usuarios WHERE lower(email) = lower(?)",
+            "SELECT id, nombre, email, foto_url FROM usuarios WHERE lower(email) = lower(?)",
             (email,),
         ).fetchone()
 
@@ -61,8 +62,8 @@ def crear_usuario(usuario: UserCreate) -> User:
     with get_connection() as connection:
         cursor = connection.execute(
             """
-            INSERT INTO usuarios (nombre, email, password_hash)
-            VALUES (?, lower(?), ?)
+            INSERT INTO usuarios (nombre, email, password_hash, foto_url)
+            VALUES (?, lower(?), ?, NULL)
             """,
             (
                 usuario.nombre,
@@ -91,6 +92,63 @@ def autenticar_usuario(email: str, password: str) -> User | None:
         return None
 
     return row_to_user(row)
+
+
+def actualizar_usuario(usuario_id: int, datos: UserUpdate) -> User:
+    try:
+        with get_connection() as connection:
+            connection.execute(
+                """
+                UPDATE usuarios
+                SET nombre = ?,
+                    email = lower(?),
+                    foto_url = ?
+                WHERE id = ?
+                """,
+                (
+                    datos.nombre,
+                    datos.email,
+                    datos.foto_url,
+                    usuario_id,
+                ),
+            )
+            connection.commit()
+    except IntegrityError:
+        raise
+
+    usuario = obtener_usuario(usuario_id)
+
+    if usuario is None:
+        raise RuntimeError("No se pudo recuperar el usuario actualizado")
+
+    return usuario
+
+
+def cambiar_password(usuario_id: int, datos: PasswordUpdate) -> bool:
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT password_hash FROM usuarios WHERE id = ?",
+            (usuario_id,),
+        ).fetchone()
+
+        if row is None:
+            return False
+
+        if not verify_password(datos.password_actual, row["password_hash"]):
+            return False
+
+        connection.execute(
+            """
+            UPDATE usuarios
+            SET password_hash = ?
+            WHERE id = ?
+            """,
+            (hash_password(datos.password_nueva), usuario_id),
+        )
+
+        connection.commit()
+
+    return True
 
 
 def obtener_usuario_demo() -> User:

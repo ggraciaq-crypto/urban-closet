@@ -3,7 +3,7 @@ import { initialAuthForm } from '../constants/forms'
 import { loginUser, registerUser } from '../services/api'
 
 const loadStoredSession = () => {
-  const storedSession = localStorage.getItem('floormall-session')
+  const storedSession = localStorage.getItem('urbancloset-session')
   return storedSession ? JSON.parse(storedSession) : null
 }
 
@@ -24,6 +24,11 @@ function useAuth({ onError, onLoginSuccess, onLogoutSuccess }) {
     }))
   }
 
+  const saveSession = (newSession) => {
+    localStorage.setItem('urbancloset-session', JSON.stringify(newSession))
+    setSession(newSession)
+  }
+
   const handleAuthSubmit = async (event) => {
     event.preventDefault()
     setAuthSubmitting(true)
@@ -31,18 +36,15 @@ function useAuth({ onError, onLoginSuccess, onLogoutSuccess }) {
 
     const payload =
       authMode === 'login'
-        ? {
-            email: authForm.email,
-            password: authForm.password,
-          }
+        ? { email: authForm.email, password: authForm.password }
         : authForm
 
     try {
       const authSession =
         authMode === 'login' ? await loginUser(payload) : await registerUser(payload)
-      localStorage.removeItem('floormall-user')
-      localStorage.setItem('floormall-session', JSON.stringify(authSession))
-      setSession(authSession)
+
+      localStorage.removeItem('urbancloset-user')
+      saveSession(authSession)
       setAuthForm(initialAuthForm)
       onLoginSuccess()
     } catch (err) {
@@ -68,6 +70,7 @@ function useAuth({ onError, onLoginSuccess, onLogoutSuccess }) {
     handleAuthChange,
     handleAuthSubmit,
     handleLogout,
+    saveSession,
     setAuthMode,
   }
 }

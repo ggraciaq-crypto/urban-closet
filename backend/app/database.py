@@ -5,8 +5,8 @@ import os
 
 DATABASE_PATH = Path(
     os.environ.get(
-        "FLOORMALL_DATABASE_PATH",
-        Path(__file__).resolve().parent.parent / "floormall.sqlite3",
+        "URBANCLOSET_DATABASE_PATH",
+        Path(__file__).resolve().parent.parent / "urbancloset.sqlite3",
     )
 )
 
@@ -25,10 +25,12 @@ def init_db() -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 nombre TEXT NOT NULL,
                 email TEXT NOT NULL UNIQUE,
-                password_hash TEXT NOT NULL
+                password_hash TEXT NOT NULL,
+                foto_url TEXT
             )
             """
         )
+
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS prendas (
@@ -47,6 +49,7 @@ def init_db() -> None:
             )
             """
         )
+
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS solicitudes (
@@ -64,6 +67,7 @@ def init_db() -> None:
             )
             """
         )
+
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS favoritos (
@@ -77,19 +81,50 @@ def init_db() -> None:
             )
             """
         )
-        columns = connection.execute("PRAGMA table_info(prendas)").fetchall()
-        column_names = {column["name"] for column in columns}
 
-        if "usuario_id" not in column_names:
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS mensajes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                solicitud_id INTEGER NOT NULL,
+                usuario_id INTEGER NOT NULL,
+                mensaje TEXT NOT NULL,
+                creado_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                leido INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY (solicitud_id) REFERENCES solicitudes (id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
+            )
+            """
+        )
+
+        user_columns = connection.execute("PRAGMA table_info(usuarios)").fetchall()
+        user_column_names = {column["name"] for column in user_columns}
+
+        if "foto_url" not in user_column_names:
+            connection.execute("ALTER TABLE usuarios ADD COLUMN foto_url TEXT")
+
+        prenda_columns = connection.execute("PRAGMA table_info(prendas)").fetchall()
+        prenda_column_names = {column["name"] for column in prenda_columns}
+
+        if "usuario_id" not in prenda_column_names:
             connection.execute("ALTER TABLE prendas ADD COLUMN usuario_id INTEGER")
 
-        if "vendedor_id" in column_names:
+        if "vendedor_id" in prenda_column_names:
             connection.execute(
                 """
                 UPDATE prendas
                 SET usuario_id = vendedor_id
-                WHERE usuario_id IS NULL AND vendedor_id IS NOT NULL
+                WHERE usuario_id IS NULL
+                AND vendedor_id IS NOT NULL
                 """
+            )
+
+        message_columns = connection.execute("PRAGMA table_info(mensajes)").fetchall()
+        message_column_names = {column["name"] for column in message_columns}
+
+        if "leido" not in message_column_names:
+            connection.execute(
+                "ALTER TABLE mensajes ADD COLUMN leido INTEGER NOT NULL DEFAULT 0"
             )
 
         connection.commit()

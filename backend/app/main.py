@@ -1,32 +1,29 @@
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
-from app.repositories.bootstrap import preparar_repositorio
-from app.routers import auth, favoritos, prendas, solicitudes
+from app.database import init_db
+from app.routers.auth import router as auth_router
+from app.routers.prendas import router as prendas_router
+from app.routers.favoritos import router as favoritos_router
+from app.routers.solicitudes import router as solicitudes_router
+from app.routers.mensajes import router as mensajes_router
 
+init_db()
+settings.upload_dir.mkdir(parents=True, exist_ok=True)
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    preparar_repositorio()
-    settings.upload_dir.mkdir(parents=True, exist_ok=True)
-    yield
-
-
-app = FastAPI(
-    title=settings.app_title,
-    description=settings.app_description,
-    version=settings.app_version,
-    lifespan=lifespan,
-)
+app = FastAPI(title="Urban Closet API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=list(settings.cors_origins),
-    allow_credentials=True,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+    ],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -37,12 +34,13 @@ app.mount(
     name="uploads",
 )
 
-app.include_router(auth.router)
-app.include_router(favoritos.router)
-app.include_router(prendas.router)
-app.include_router(solicitudes.router)
+app.include_router(auth_router)
+app.include_router(prendas_router)
+app.include_router(favoritos_router)
+app.include_router(solicitudes_router)
+app.include_router(mensajes_router)
 
 
-@app.get("/test")
-def test_endpoint() -> dict[str, str]:
-    return {"message": "API funcionando correctamente"}
+@app.get("/")
+def inicio():
+    return {"message": "API Urban Closet funcionando correctamente"}

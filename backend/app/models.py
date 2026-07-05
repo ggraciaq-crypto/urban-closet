@@ -57,6 +57,18 @@ class UserLogin(BaseModel):
 
 class User(UserBase):
     id: int
+    foto_url: Optional[str] = None
+
+
+class UserUpdate(BaseModel):
+    nombre: str = Field(..., min_length=2, max_length=80)
+    email: str = Field(..., min_length=5, max_length=120)
+    foto_url: Optional[str] = None
+
+
+class PasswordUpdate(BaseModel):
+    password_actual: str = Field(..., min_length=6, max_length=80)
+    password_nueva: str = Field(..., min_length=6, max_length=80)
 
 
 class AuthSession(BaseModel):
@@ -94,3 +106,21 @@ class Favorito(BaseModel):
     prenda_id: int
     creado_en: str
     prenda: Prenda
+
+
+class MensajeCreate(BaseModel):
+    mensaje: str = Field(..., min_length=1, max_length=500)
+
+
+class Mensaje(BaseModel):
+    id: int
+    solicitud_id: int
+    usuario_id: int
+    usuario_nombre: str
+    mensaje: str
+    creado_en: str
+    leido: bool = False
+
+
+class MensajesNoLeidos(BaseModel):
+    total: int

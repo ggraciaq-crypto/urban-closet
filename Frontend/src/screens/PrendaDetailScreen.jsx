@@ -1,5 +1,20 @@
 import PrendaImage from '../components/PrendaImage'
 
+const imagenesPorCategoria = {
+  Camisetas:
+    'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=80',
+  Chaquetas:
+    'https://images.unsplash.com/photo-1544022613-e87ca75a784a?auto=format&fit=crop&w=900&q=80',
+  Pantalones:
+    'https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&fit=crop&w=900&q=80',
+  Vestidos:
+    'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=900&q=80',
+  Zapatos:
+    'https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=900&q=80',
+  Accesorios:
+    'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=900&q=80',
+}
+
 function PrendaDetailScreen({
   selectedPrenda,
   currentUser,
@@ -23,152 +38,73 @@ function PrendaDetailScreen({
 }) {
   if (!selectedPrenda) {
     return (
-      <section className="detail-panel detail-empty" aria-labelledby="detail-title">
-        <div className="section-heading">
-          <p className="eyebrow">Detalle de prenda</p>
-          <h2 id="detail-title">No encontramos esta publicacion</h2>
-        </div>
-        <p className="muted-text">Puede que haya sido retirada del catalogo.</p>
+      <section className="detail-empty">
+        <h2>No encontramos esta publicación</h2>
+        <p>Puede que haya sido retirada del catálogo.</p>
         <button className="primary-button" type="button" onClick={() => onNavigate('/catalogo')}>
-          Volver al catalogo
+          Volver al catálogo
         </button>
       </section>
     )
   }
 
-  return (
-    <section className="detail-panel" aria-labelledby="detail-title">
-      <div className="detail-media">
-        <PrendaImage
-          className="detail-image"
-          placeholderClassName="detail-placeholder"
-          src={selectedPrenda.imagen_url}
-          alt={selectedPrenda.titulo}
-          label={selectedPrenda.categoria}
-        />
-      </div>
+  const price = new Intl.NumberFormat('es-EC', {
+    style: 'currency',
+    currency: 'USD',
+  }).format(selectedPrenda.precio)
 
-      <div className="detail-content">
-        <div className="detail-header">
-          <div>
-            <p className="eyebrow">Detalle de prenda</p>
-            <h2 id="detail-title">{selectedPrenda.titulo}</h2>
-          </div>
+  const isOwner = currentUser?.id === selectedPrenda.usuario_id
 
-          <div className="detail-actions">
-            {currentUser?.id === selectedPrenda.usuario_id && (
-              <>
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => {
-                    if (detailMode !== 'edit') {
-                      onPrepareEdit()
-                    }
-                    onDetailModeChange(detailMode === 'edit' ? 'view' : 'edit')
-                  }}
-                >
-                  {detailMode === 'edit' ? 'Cancelar' : 'Editar'}
-                </button>
-                <button
-                  className="danger-button"
-                  type="button"
-                  onClick={() => onDelete(selectedPrenda.id)}
-                >
-                  Retirar
-                </button>
-              </>
-            )}
-          </div>
+  const viewImage =
+    selectedPrenda.imagen_url ||
+    imagenesPorCategoria[selectedPrenda.categoria]
+
+  const editImage =
+    detailForm.imagen_url ||
+    imagenesPorCategoria[detailForm.categoria] ||
+    imagenesPorCategoria[selectedPrenda.categoria]
+
+  if (detailMode === 'edit') {
+    return (
+      <section className="market-detail-page">
+        <div className="breadcrumb">
+          <button type="button" onClick={() => onDetailModeChange('view')}>
+            Cancelar edición
+          </button>
+          <span>›</span>
+          <strong>Editar prenda</strong>
         </div>
 
-        {detailMode === 'view' ? (
-          <div className="detail-summary">
-            <p className="detail-price">
-              {new Intl.NumberFormat('es-EC', {
-                style: 'currency',
-                currency: 'USD',
-              }).format(selectedPrenda.precio)}
-            </p>
-            <p>{selectedPrenda.descripcion}</p>
-
-            <div className="detail-grid">
-              <span>Categoria: {selectedPrenda.categoria}</span>
-              <span>Talla: {selectedPrenda.talla}</span>
-              <span>Ubicacion: {selectedPrenda.ubicacion}</span>
-              <span>Estado: {selectedPrenda.estado}</span>
-              <span>Publicado por: {selectedPrenda.usuario_nombre}</span>
-              <span>
-                Intercambio: {selectedPrenda.acepta_intercambio ? 'Si' : 'No'}
-              </span>
+        <div className="market-detail-layout">
+          <div className="market-detail-gallery">
+            <div className="market-detail-image-wrap">
+              <PrendaImage
+                className="market-detail-image"
+                placeholderClassName="detail-placeholder"
+                src={editImage}
+                alt={detailForm.titulo}
+                label="Vista previa"
+              />
             </div>
-
-            {currentUser && currentUser.id !== selectedPrenda.usuario_id && (
-              <form className="interest-form" onSubmit={onSendInterest}>
-                <h3>Enviar solicitud</h3>
-                <label>
-                  Tipo
-                  <select name="tipo" value={interestForm.tipo} onChange={onInterestChange}>
-                    <option value="compra">Me interesa comprar</option>
-                    {selectedPrenda.acepta_intercambio && (
-                      <option value="intercambio">Proponer intercambio</option>
-                    )}
-                  </select>
-                </label>
-                <label>
-                  Mensaje
-                  <textarea
-                    name="mensaje"
-                    value={interestForm.mensaje}
-                    onChange={onInterestChange}
-                    placeholder="Escribe un mensaje corto para coordinar."
-                  />
-                </label>
-                <button className="primary-button" type="submit" disabled={interestSubmitting}>
-                  {interestSubmitting ? 'Enviando...' : 'Enviar solicitud'}
-                </button>
-              </form>
-            )}
-
-            {currentUser && currentUser.id !== selectedPrenda.usuario_id && (
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={() => onToggleFavorite(selectedPrenda)}
-              >
-                {isFavorite(selectedPrenda.id) ? 'Quitar de favoritos' : 'Guardar en favoritos'}
-              </button>
-            )}
           </div>
-        ) : (
-          <form className="publish-form" onSubmit={onUpdate}>
+
+          <form className="market-detail-info edit-detail-form" onSubmit={onUpdate}>
+            <h2>Editar publicación</h2>
+
             <label>
-              Titulo
+              Título
               <input name="titulo" value={detailForm.titulo} onChange={onDetailChange} required />
             </label>
 
             <label>
-              Descripcion
-              <textarea
-                name="descripcion"
-                value={detailForm.descripcion}
-                onChange={onDetailChange}
-                required
-              />
+              Descripción
+              <textarea name="descripcion" value={detailForm.descripcion} onChange={onDetailChange} required />
             </label>
 
-            <div className="form-grid detail-form-grid">
+            <div className="edit-form-grid">
               <label>
                 Precio
-                <input
-                  name="precio"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value={detailForm.precio}
-                  onChange={onDetailChange}
-                  required
-                />
+                <input name="precio" type="number" min="0.01" step="0.01" value={detailForm.precio} onChange={onDetailChange} required />
               </label>
 
               <label>
@@ -177,7 +113,7 @@ function PrendaDetailScreen({
               </label>
 
               <label>
-                Categoria
+                Categoría
                 <select name="categoria" value={detailForm.categoria} onChange={onDetailChange}>
                   <option>Camisetas</option>
                   <option>Chaquetas</option>
@@ -199,44 +135,21 @@ function PrendaDetailScreen({
             </div>
 
             <label>
-              Ubicacion
-              <input
-                name="ubicacion"
-                value={detailForm.ubicacion}
-                onChange={onDetailChange}
-                required
-              />
+              Ubicación
+              <input name="ubicacion" value={detailForm.ubicacion} onChange={onDetailChange} required />
             </label>
 
             <label>
               URL de imagen
-              <input
-                name="imagen_url"
-                value={detailForm.imagen_url}
-                onChange={onDetailChange}
-                placeholder="https://..."
-              />
+              <input name="imagen_url" value={detailForm.imagen_url} onChange={onDetailChange} />
             </label>
 
             <label>
-              Subir imagen
-              <input
-                accept="image/*"
-                type="file"
-                onChange={onDetailImageUpload}
-                disabled={uploadingDetailImage}
-              />
+              Subir nueva imagen
+              <input type="file" accept="image/*" onChange={onDetailImageUpload} disabled={uploadingDetailImage} />
             </label>
 
             {uploadingDetailImage && <p className="muted-text">Subiendo imagen...</p>}
-
-            <PrendaImage
-              className="form-image-preview"
-              placeholderClassName="preview-placeholder"
-              src={detailForm.imagen_url}
-              alt="Vista previa de la prenda"
-              label="Vista previa de imagen"
-            />
 
             <label className="checkbox-row">
               <input
@@ -252,7 +165,97 @@ function PrendaDetailScreen({
               {updating ? 'Guardando...' : 'Guardar cambios'}
             </button>
           </form>
-        )}
+        </div>
+      </section>
+    )
+  }
+
+  return (
+    <section className="market-detail-page">
+      <div className="breadcrumb">
+        <button type="button" onClick={() => onNavigate('/catalogo')}>
+          Catálogo
+        </button>
+        <span>›</span>
+        <span>{selectedPrenda.categoria}</span>
+        <span>›</span>
+        <strong>{selectedPrenda.titulo}</strong>
+      </div>
+
+      <div className="market-detail-layout">
+        <div className="market-detail-gallery">
+          <div className="market-detail-image-wrap">
+            <PrendaImage
+              className="market-detail-image"
+              placeholderClassName="detail-placeholder"
+              src={viewImage}
+              alt={selectedPrenda.titulo}
+              label={selectedPrenda.categoria}
+            />
+          </div>
+        </div>
+
+        <div className="market-detail-info">
+          <span className="detail-category-pill">{selectedPrenda.categoria}</span>
+
+          <h2>{selectedPrenda.titulo}</h2>
+          <p className="market-detail-price">{price}</p>
+
+          <div className="seller-row">
+            <span className="seller-avatar material-icons-outlined">person</span>
+            <strong>{selectedPrenda.usuario_nombre}</strong>
+          </div>
+
+          <div className="detail-line-list">
+            <p><span className="material-icons-outlined">checkroom</span>Talla: {selectedPrenda.talla}</p>
+            <p><span className="material-icons-outlined">verified</span>Estado: {selectedPrenda.estado}</p>
+            <p><span className="material-icons-outlined">location_on</span>Ubicación: {selectedPrenda.ubicacion}</p>
+            <p><span className="material-icons-outlined">sync_alt</span>Acepta intercambio: {selectedPrenda.acepta_intercambio ? 'Sí' : 'No'}</p>
+          </div>
+
+          <div className="detail-description-box">
+            <h3>Descripción</h3>
+            <p>{selectedPrenda.descripcion}</p>
+          </div>
+
+          {isOwner && (
+            <div className="market-detail-actions">
+              <button
+                className="primary-button"
+                type="button"
+                onClick={() => {
+                  onPrepareEdit()
+                  onDetailModeChange('edit')
+                }}
+              >
+                Editar
+              </button>
+
+              <button className="danger-button" type="button" onClick={() => onDelete(selectedPrenda.id)}>
+                Retirar
+              </button>
+            </div>
+          )}
+
+          {currentUser && !isOwner && (
+            <form className="market-detail-actions" onSubmit={onSendInterest}>
+              <select name="tipo" value={interestForm.tipo} onChange={onInterestChange}>
+                <option value="compra">Comprar</option>
+                {selectedPrenda.acepta_intercambio && <option value="intercambio">Intercambio</option>}
+              </select>
+
+              <textarea name="mensaje" value={interestForm.mensaje} onChange={onInterestChange} placeholder="Escribe un mensaje corto." />
+
+              <button className="primary-button" type="submit" disabled={interestSubmitting}>
+                {interestSubmitting ? 'Enviando...' : 'Enviar solicitud'}
+              </button>
+
+              <button className="secondary-button" type="button" onClick={() => onToggleFavorite(selectedPrenda)}>
+                Guardar
+              </button>
+            </form>
+          )}
+        </div>
       </div>
     </section>
   )

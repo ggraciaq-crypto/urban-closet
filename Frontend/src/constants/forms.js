@@ -22,8 +22,7 @@ export const initialFilters = {
   talla: '',
   ubicacion: '',
   estado: '',
-  precioMin: '',
-  precioMax: '',
+  precioRango: '',
 }
 
 export const initialInterestForm = {

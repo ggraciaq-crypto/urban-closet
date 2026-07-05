@@ -1,9 +1,12 @@
 export const appRoutes = [
   '/catalogo',
   '/publicar',
+  '/mis-publicaciones',
   '/favoritos',
   '/solicitudes',
+  '/mensajes',
   '/cuenta',
+  '/configuracion',
 ]
 
 export const normalizePath = (path) => {

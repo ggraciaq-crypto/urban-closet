@@ -30,6 +30,7 @@ function usePrendas({ accessToken, currentPath, currentUser, navigate, onError }
   const selectedPrendaId = currentPath.startsWith('/prenda/')
     ? Number(currentPath.replace('/prenda/', ''))
     : null
+
   const selectedPrenda =
     selectedPrendaId && Number.isFinite(selectedPrendaId)
       ? prendas.find((prenda) => prenda.id === selectedPrendaId) || null
@@ -37,8 +38,7 @@ function usePrendas({ accessToken, currentPath, currentUser, navigate, onError }
 
   const filteredPrendas = prendas.filter((prenda) => {
     const query = normalizeText(filters.query)
-    const precioMin = filters.precioMin ? Number(filters.precioMin) : null
-    const precioMax = filters.precioMax ? Number(filters.precioMax) : null
+
     const searchableText = normalizeText(
       [
         prenda.titulo,
@@ -71,12 +71,24 @@ function usePrendas({ accessToken, currentPath, currentUser, navigate, onError }
       return false
     }
 
-    if (precioMin !== null && prenda.precio < precioMin) {
-      return false
-    }
+    if (filters.precioRango) {
+      const precio = Number(prenda.precio)
 
-    if (precioMax !== null && prenda.precio > precioMax) {
-      return false
+      if (filters.precioRango === '0-20' && (precio < 0 || precio > 20)) {
+        return false
+      }
+
+      if (filters.precioRango === '20-40' && (precio < 20 || precio > 40)) {
+        return false
+      }
+
+      if (filters.precioRango === '40-60' && (precio < 40 || precio > 60)) {
+        return false
+      }
+
+      if (filters.precioRango === '60+' && precio < 60) {
+        return false
+      }
     }
 
     return true
@@ -138,12 +150,10 @@ function usePrendas({ accessToken, currentPath, currentUser, navigate, onError }
   }
 
   const uploadImageFile = async (file, onSuccess, setUploading) => {
-    if (!file) {
-      return
-    }
+    if (!file) return
 
     if (!currentUser) {
-      onError('Debes iniciar sesion para subir una imagen')
+      onError('Debes iniciar sesión para subir una imagen')
       navigate('/cuenta')
       return
     }
@@ -199,7 +209,7 @@ function usePrendas({ accessToken, currentPath, currentUser, navigate, onError }
     event.preventDefault()
 
     if (!currentUser) {
-      onError('Debes iniciar sesion para publicar una prenda')
+      onError('Debes iniciar sesión para publicar una prenda')
       navigate('/cuenta')
       return
     }
@@ -229,18 +239,16 @@ function usePrendas({ accessToken, currentPath, currentUser, navigate, onError }
 
   const handleDelete = async (prendaId) => {
     if (!currentUser) {
-      onError('Debes iniciar sesion para retirar una prenda')
+      onError('Debes iniciar sesión para retirar una prenda')
       navigate('/cuenta')
       return
     }
 
     const confirmarRetiro = window.confirm(
-      'Esta publicacion se retirara del catalogo. Deseas continuar?',
+      'Esta publicación se retirará del catálogo. ¿Deseas continuar?',
     )
 
-    if (!confirmarRetiro) {
-      return
-    }
+    if (!confirmarRetiro) return
 
     onError('')
 
@@ -263,12 +271,10 @@ function usePrendas({ accessToken, currentPath, currentUser, navigate, onError }
   const handleUpdate = async (event) => {
     event.preventDefault()
 
-    if (!selectedPrenda) {
-      return
-    }
+    if (!selectedPrenda) return
 
     if (!currentUser) {
-      onError('Debes iniciar sesion para editar una prenda')
+      onError('Debes iniciar sesión para editar una prenda')
       navigate('/cuenta')
       return
     }
@@ -283,11 +289,7 @@ function usePrendas({ accessToken, currentPath, currentUser, navigate, onError }
     }
 
     try {
-      const prendaActualizada = await updatePrenda(
-        selectedPrenda.id,
-        payload,
-        accessToken,
-      )
+      const prendaActualizada = await updatePrenda(selectedPrenda.id, payload, accessToken)
       setPrendas((currentPrendas) =>
         currentPrendas.map((prenda) =>
           prenda.id === prendaActualizada.id ? prendaActualizada : prenda,

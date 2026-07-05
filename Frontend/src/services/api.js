@@ -1,4 +1,5 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
+const API_URL = 'http://127.0.0.1:8010'
+
 const isFormData = (body) => body instanceof FormData
 
 export const resolveApiAssetUrl = (url) => {
@@ -150,3 +151,48 @@ export const updateSolicitud = (solicitudId, estado, token) =>
     body: { estado },
     errorMessage: 'No pudimos actualizar la solicitud',
   })
+  export const getMensajes = (solicitudId, token) =>
+  request(`/mensajes/${solicitudId}`, {
+    token,
+    errorMessage: 'No pudimos cargar el chat',
+  })
+
+export const createMensaje = (solicitudId, mensaje, token) =>
+  request(`/mensajes/${solicitudId}`, {
+    method: 'POST',
+    token,
+    body: { mensaje },
+    errorMessage: 'No pudimos enviar el mensaje',
+  })
+
+  export const getMensajesNoLeidos = (token) =>
+  request('/mensajes/no-leidos', {
+    token,
+    errorMessage: 'No pudimos cargar mensajes no leídos',
+  })
+  export const updateProfile = (perfil, token) =>
+  request('/auth/perfil', {
+    method: 'PUT',
+    token,
+    body: perfil,
+    errorMessage: 'No pudimos actualizar el perfil',
+  })
+
+export const updatePassword = (passwords, token) =>
+  request('/auth/password', {
+    method: 'PUT',
+    token,
+    body: passwords,
+    errorMessage: 'No pudimos cambiar la contraseña',
+  })
+  export const uploadProfilePhoto = (file, token) => {
+  const formData = new FormData()
+  formData.append('foto', file)
+
+  return request('/auth/foto', {
+    method: 'POST',
+    token,
+    body: formData,
+    errorMessage: 'No pudimos subir la foto de perfil',
+  })
+}

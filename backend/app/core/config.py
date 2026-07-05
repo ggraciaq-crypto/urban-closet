@@ -6,6 +6,8 @@ from pathlib import Path
 DEFAULT_CORS_ORIGINS = (
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5174",
 )
 DEFAULT_TOKEN_SECRET = "floormall-dev-secret"
 DEFAULT_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7

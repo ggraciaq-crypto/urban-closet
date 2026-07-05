@@ -12,12 +12,10 @@ function PublishScreen({
 }) {
   if (!currentUser) {
     return (
-      <section className="publish-panel" aria-labelledby="publish-title">
-        <div className="section-heading">
-          <p className="eyebrow">Nueva publicacion</p>
-          <h2 id="publish-title">Subir una prenda</h2>
-        </div>
-        <p className="muted-text">Debes iniciar sesion para publicar una prenda.</p>
+      <section className="publish-empty">
+        <p className="eyebrow">Nueva publicación</p>
+        <h2>Subir una prenda</h2>
+        <p className="muted-text">Debes iniciar sesión para publicar una prenda.</p>
         <button className="primary-button" type="button" onClick={() => onNavigate('/cuenta')}>
           Ir a cuenta
         </button>
@@ -26,128 +24,135 @@ function PublishScreen({
   }
 
   return (
-    <section className="publish-panel" aria-labelledby="publish-title">
-      <div className="section-heading">
-        <p className="eyebrow">Nueva publicacion</p>
-        <h2 id="publish-title">Subir una prenda</h2>
+    <section className="publish-page">
+      <div className="publish-header">
+        <p className="eyebrow">Nueva publicación</p>
+        <h2>Subir una prenda</h2>
+        <p>Comparte ropa en buen estado y dale una segunda vida.</p>
       </div>
 
-      <form className="publish-form" onSubmit={onSubmit}>
-        <label>
-          Titulo
-          <input
-            name="titulo"
-            value={form.titulo}
-            onChange={onChange}
-            placeholder="Ej. Chompa oversized"
-            required
-          />
-        </label>
-
-        <label>
-          Descripcion
-          <textarea
-            name="descripcion"
-            value={form.descripcion}
-            onChange={onChange}
-            placeholder="Cuenta el estado, material o detalle importante."
-            required
-          />
-        </label>
-
-        <div className="form-grid">
-          <label>
-            Precio
-            <input
-              name="precio"
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={form.precio}
-              onChange={onChange}
-              placeholder="18.00"
-              required
+      <form className="publish-layout" onSubmit={onSubmit}>
+        <div className="publish-preview">
+          <div className="preview-card">
+            <PrendaImage
+              className="publish-image-preview"
+              placeholderClassName="publish-placeholder"
+              src={form.imagen_url}
+              alt="Vista previa de la prenda"
+              label="Vista previa"
             />
-          </label>
+          </div>
 
-          <label>
-            Talla
+          <label className="upload-box">
+            <span className="material-icons-outlined">cloud_upload</span>
+            <strong>Subir imagen</strong>
+            <small>{uploadingImage ? 'Subiendo imagen...' : 'Selecciona una foto de la prenda'}</small>
             <input
-              name="talla"
-              value={form.talla}
-              onChange={onChange}
-              placeholder="M"
-              required
-            />
-          </label>
-
-          <label>
-            Categoria
-            <select name="categoria" value={form.categoria} onChange={onChange}>
-              <option>Camisetas</option>
-              <option>Chaquetas</option>
-              <option>Pantalones</option>
-              <option>Vestidos</option>
-              <option>Zapatos</option>
-              <option>Accesorios</option>
-            </select>
-          </label>
-
-          <label>
-            Ubicacion
-            <input
-              name="ubicacion"
-              value={form.ubicacion}
-              onChange={onChange}
-              placeholder="Urdesa"
-              required
+              accept="image/*"
+              type="file"
+              onChange={onImageUpload}
+              disabled={uploadingImage}
             />
           </label>
         </div>
 
-        <label>
-          URL de imagen
-          <input
-            name="imagen_url"
-            value={form.imagen_url}
-            onChange={onChange}
-            placeholder="https://..."
-          />
-        </label>
+        <div className="publish-form-card">
+          <label>
+            Título
+            <input
+              name="titulo"
+              value={form.titulo}
+              onChange={onChange}
+              placeholder="Ej. Chompa oversized"
+              required
+            />
+          </label>
 
-        <label>
-          Subir imagen
-          <input
-            accept="image/*"
-            type="file"
-            onChange={onImageUpload}
-            disabled={uploadingImage}
-          />
-        </label>
+          <label>
+            Descripción
+            <textarea
+              name="descripcion"
+              value={form.descripcion}
+              onChange={onChange}
+              placeholder="Cuenta el estado, material o detalle importante."
+              required
+            />
+          </label>
 
-        {uploadingImage && <p className="muted-text">Subiendo imagen...</p>}
+          <div className="publish-form-grid">
+            <label>
+              Precio
+              <input
+                name="precio"
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={form.precio}
+                onChange={onChange}
+                placeholder="18.00"
+                required
+              />
+            </label>
 
-        <PrendaImage
-          className="form-image-preview"
-          placeholderClassName="preview-placeholder"
-          src={form.imagen_url}
-          alt="Vista previa de la prenda"
-          label="Vista previa de imagen"
-        />
+            <label>
+              Talla
+              <input
+                name="talla"
+                value={form.talla}
+                onChange={onChange}
+                placeholder="M"
+                required
+              />
+            </label>
 
-        <label className="checkbox-row">
-          <input
-            name="acepta_intercambio"
-            type="checkbox"
-            checked={form.acepta_intercambio}
-            onChange={onChange}
-          />
-          Acepta intercambio
-        </label>
+            <label>
+              Categoría
+              <select name="categoria" value={form.categoria} onChange={onChange}>
+                <option>Camisetas</option>
+                <option>Chaquetas</option>
+                <option>Pantalones</option>
+                <option>Vestidos</option>
+                <option>Zapatos</option>
+                <option>Accesorios</option>
+              </select>
+            </label>
 
-        <button className="primary-button" type="submit" disabled={submitting}>
-          {submitting ? 'Publicando...' : 'Publicar prenda'}
-        </button>
+            <label>
+              Ubicación
+              <input
+                name="ubicacion"
+                value={form.ubicacion}
+                onChange={onChange}
+                placeholder="Urdesa"
+                required
+              />
+            </label>
+          </div>
+
+          <label>
+            URL de imagen
+            <input
+              name="imagen_url"
+              value={form.imagen_url}
+              onChange={onChange}
+              placeholder="https://..."
+            />
+          </label>
+
+          <label className="publish-checkbox">
+            <input
+              name="acepta_intercambio"
+              type="checkbox"
+              checked={form.acepta_intercambio}
+              onChange={onChange}
+            />
+            <span>Acepta intercambio</span>
+          </label>
+
+          <button className="primary-button publish-submit" type="submit" disabled={submitting}>
+            {submitting ? 'Publicando...' : 'Publicar prenda'}
+          </button>
+        </div>
       </form>
     </section>
   )

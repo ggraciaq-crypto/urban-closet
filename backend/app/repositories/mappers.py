@@ -3,6 +3,13 @@ from sqlite3 import Row
 from app.models import Favorito, Prenda, Solicitud, User
 
 
+def get_value(row: Row, key: str, default=None):
+    try:
+        return row[key]
+    except (KeyError, IndexError):
+        return default
+
+
 def row_to_prenda(row: Row) -> Prenda:
     return Prenda(
         id=row["id"],
@@ -25,6 +32,7 @@ def row_to_user(row: Row) -> User:
         id=row["id"],
         nombre=row["nombre"],
         email=row["email"],
+        foto_url=get_value(row, "foto_url"),
     )
 
 
